@@ -465,7 +465,7 @@ block(g,{w:7.2,h:.16,d:.9,z:-2,y:.15,mat:MAT.rf,name:'Register file',info:'16K �
 {const im=new THREE.InstancedMesh(new RoundedBoxGeometry(.46,.32,.46,2,.07),MAT.lane,32),o=new THREE.Object3D();
  for(let i=0;i<32;i++){o.position.set(-3.33+(i%8)*.55,.15+.16,-1.05+Math.floor(i/8)*.55);o.updateMatrix();im.setMatrixAt(i,o.matrix)}
  im.castShadow=im.receiveShadow=true;im.userData={name:'32 × FP32/INT32 lanes',info:'One FMA (a × b + c) per lane per clock. These are the CUDA cores'};g.add(im);
- block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock',label:'32 × FP32/INT32 lanes',r:.004})}
+ block(g,{w:4.4,h:.02,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock',label:'32 × FP32/INT32 lanes',r:.004})}
 block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core (5th gen)',info:'Matrix multiply-accumulate: 2,048 FP8 FMAs per clock, 64× all 32 CUDA cores',
   label:'Tensor Core\n5th gen · 2,048 FP8 FMA/clk',bg:(x,w,h)=>{x.strokeStyle='rgba(118,185,0,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
 block(g,{w:3.4,h:.12,d:.9,x:-1.85,z:2.4,y:.15,mat:MAT.ldst,name:'LD/ST units',info:'Loads and stores to shared and global memory',label:'LD/ST'});
