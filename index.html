@@ -1,196 +1,209 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jetson Thor GPU 爆炸圖</title>
-<meta name="claude:search" content="Jetson Thor GPU 的 3D 互動爆炸圖教學頁：用 Three.js 呈現模組、SoC、GPU、SM、SM 子分區五層，有金屬與矽晶材質、打光與陰影，點一層鏡頭就飛進去。附算力計算機（各精度 TFLOPS 怎麼算）與 roofline 圖，可估算 LLM token/s。GPU architecture explainer, 3D exploded view, TFLOPS calculator.">
+<title>Jetson Thor GPU explained</title>
+<meta name="claude:search" content="An unofficial interactive explainer of the Jetson AGX Thor GPU. A top-down 3D model zooms from the module into the SoC, GPU, SM and SM sub-partition; an exploded 3D view shows how the layers stack. Includes a TFLOPS calculator per precision and a roofline chart that estimates LLM tokens per second. Black and green technical style.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 精準、工程師對工程師，數字都附算式
-   IDEA: 晶片拆解照：在暗房裡打光，把模組一層層掀開到 Tensor Core
-   PICTURE: Three.js 五層實體模型，紅色光束連到下一層，點一層鏡頭飛進去
-   COLOUR and TYPE: 石墨黑底、矽晶紫藍、焊墊金，只用訊號紅標「展開的那塊」；Archivo + Noto Sans TC
-   LAYOUT: 全寬 3D 舞台、右上浮動說明卡；下方算力與 roofline 用同一套深色 */
-:root{color-scheme:dark;--bg:#0b0d10;--bg2:#12151a;--ink:#e8eaed;--mute:#8d949c;--line:#252a31;--red:#ff2d4a}
+/* VOICE: precise, engineer to engineer, every number shows its formula
+   IDEA: a microscope over a real module: zoom from the board into one Tensor Core
+   PICTURE: Three.js model seen from above, the green-framed block zooms into the next layer; optional exploded 3D stack
+   COLOUR and TYPE: black ground, white type, one green (#76b900) for "the part that zooms in"; Archivo
+   LAYOUT: title row, full-width stage with a floating info card and a control dock; calculator and roofline below */
+:root{--edge:max(16px,5vw,calc((100vw - 1240px)/2));color-scheme:dark;--bg:#000;--bg2:#111;--ink:#fff;--mute:#a3a3a3;--line:#2a2a2a;--g:#76b900}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Archivo","Noto Sans TC","PingFang TC",sans-serif;overflow-x:clip}
-.band{padding:clamp(28px,4vw,64px) max(5vw,16px);border-top:1px solid var(--line)}
-.wrap{max-width:1240px;margin:auto}
-h1,h2{font-weight:800;font-stretch:112%;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
-h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:clamp(26px,3.2vw,36px)}h3{font-size:20px;margin:0 0 .3em}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Archivo",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) var(--edge);border-top:1px solid var(--line)}
+.wrap{max-width:none}
+h1,h2{font-weight:800;font-stretch:108%;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(26px,3.2vw,36px)}h3{font-size:20px;margin:0 0 .3em}
 p{max-width:68ch}.mute{color:var(--mute);font-size:14px}a{color:inherit}
-nav.scroll{display:flex;gap:20px;padding:14px max(5vw,16px);font-size:15px;white-space:nowrap;position:relative;z-index:2}
+nav.scroll{display:flex;gap:22px;padding:14px var(--edge);font-size:15px;white-space:nowrap;border-bottom:1px solid var(--line)}
 pre,.scroll{overflow-x:auto}.scroll a{flex:none;text-decoration:none;color:var(--mute)}.scroll a:hover{color:var(--ink)}
-code{overflow-wrap:anywhere;font-size:14px}pre{background:var(--bg2);border:1px solid var(--line);padding:14px;border-radius:8px}
-html{scroll-padding-top:20px}
-/* 3D hero */
-.hero{position:relative;background:radial-gradient(120% 90% at 60% 35%,#1d2430 0%,#0f1217 55%,#0b0d10 100%)}
-.head{position:absolute;left:max(5vw,16px);top:8px;z-index:2;max-width:560px;pointer-events:none}
-.head p{margin:.2em 0 0}
-#stage{position:relative;height:min(86vh,820px);min-height:520px;touch-action:none}
+code{overflow-wrap:anywhere;font-size:14px}pre{background:var(--bg2);border:1px solid var(--line);padding:16px 18px;border-radius:12px}
+/* stage */
+.hero{background:radial-gradient(110% 80% at 50% 45%,#161a12 0%,#070807 60%,#000 100%);padding-bottom:16px}
+.head{padding:26px var(--edge) 6px;display:flex;flex-wrap:wrap;gap:6px 28px;align-items:end}
+.head h1{margin:0}.head p{margin:0 0 4px}
+.head h1 span{color:var(--g)}
+.scene{position:relative}
+#stage{position:relative;height:min(78vh,780px);min-height:500px;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%;outline:none}
 #s3d{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
-.tagl{position:absolute;left:0;top:0;font-size:13px;font-weight:700;white-space:nowrap;padding:2px 8px;border-radius:99px;background:rgba(11,13,16,.7);border:1px solid var(--line);pointer-events:none;transition:border-color .2s}
-.tagl.on{border-color:var(--red);color:#fff}
-#tip{position:absolute;pointer-events:none;background:rgba(11,13,16,.92);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;max-width:280px;display:none;z-index:3}
+.tagl{position:absolute;left:0;top:0;font-size:13px;font-weight:700;white-space:nowrap;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.75);border:1px solid var(--line);pointer-events:none}
+.tagl.on{border-color:var(--g);color:var(--g)}
+#tip{position:absolute;pointer-events:none;background:rgba(12,12,12,.94);border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g);border-radius:10px;padding:9px 12px;font-size:14px;max-width:280px;display:none;z-index:3}
 #tip b{display:block}
-.card{position:absolute;right:max(3vw,16px);top:70px;width:min(380px,36vw);z-index:2;background:rgba(14,17,22,.82);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
-.card .big{font-size:clamp(36px,4vw,52px);font-weight:800;font-stretch:112%;line-height:1;color:var(--red)}
-.card h2{font-size:22px;margin:.35em 0}.card p{font-size:15px;margin:.4em 0}
+.card{position:absolute;right:var(--edge);top:16px;width:min(380px,32vw);z-index:2;background:rgba(14,14,14,.88);backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:inset 0 3px 0 var(--g),0 20px 50px rgba(0,0,0,.5);border-radius:16px;padding:20px 22px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.card .crumb{font-size:13px;color:var(--mute);margin-bottom:6px}
+.card .big{font-size:clamp(36px,4vw,50px);font-weight:800;font-stretch:108%;line-height:1;color:var(--g)}
+.card h2{font-size:21px;margin:.35em 0}.card p{font-size:15px;margin:.4em 0}
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0 0;font-size:14px}
 .facts dt{font-weight:700;white-space:nowrap;color:var(--mute)}.facts dd{margin:0}
-.dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;align-items:center;background:rgba(14,17,22,.82);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:8px;width:max-content;max-width:calc(100% - 24px)}
+.dock{position:absolute;left:var(--edge);bottom:14px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(14,14,14,.88);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:7px;width:max-content;max-width:calc(100% - 2*var(--edge))}
+.seg{display:flex;gap:2px;background:#050505;border:1px solid var(--line);border-radius:12px;padding:2px}.seg button{border:0;background:none;min-height:40px}
+.dock .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
 .dock label{display:flex;align-items:center;gap:6px;font-size:14px;padding:0 6px;color:var(--mute)}
-button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:10px;cursor:pointer}
-button:hover{border-color:#3a414b}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:10px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{border-color:#555}
+button[aria-pressed=true]{background:var(--g);color:#000;border-color:var(--g);font-weight:700}
 button:disabled{opacity:.4;cursor:default}
-input[type=range]{width:150px;accent-color:var(--red);height:44px}
-:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+input[type=range]{width:150px;accent-color:var(--g);height:44px}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 /* calculator */
 .calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,3vw,48px)}
 .ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}
 .ctrl label{display:flex;gap:8px;align-items:center;font-size:15px}
-.result{font-size:clamp(48px,8vw,92px);font-weight:800;font-stretch:112%;line-height:1;white-space:nowrap}
+.result{font-size:clamp(48px,8vw,92px);font-weight:800;font-stretch:108%;line-height:1;white-space:nowrap}
 .result small{font-size:.28em;color:var(--mute)}
-.formula{font-size:15px;background:var(--bg2);padding:12px 14px;border-left:4px solid var(--red);border-radius:0 8px 8px 0;overflow-wrap:anywhere}
+.formula{font-size:15px;background:var(--bg2);padding:14px 16px;border-radius:12px;box-shadow:inset 3px 0 0 var(--g);overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}thead th{color:var(--mute);font-weight:700}
-tr.sel td{background:var(--bg2);color:#fff}
+tr.sel td{background:var(--bg2);color:var(--g)}
 .fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.note{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:22px 0 0}
+.note{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin:22px 0 0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mute);font-size:13px}
 @media(max-width:900px){
  .calc{grid-template-columns:minmax(0,1fr)}
- #stage{height:72vh;min-height:460px}
- .card{position:static;width:auto;margin:0 max(5vw,16px) 0;border-radius:12px}
- .dock{position:static;transform:none;margin:12px auto 0}
- .hero{padding-bottom:16px}
+ #stage{height:64vh;min-height:420px}
+ .card{position:static;width:auto;margin:0 var(--edge)}
+ .dock{position:static;margin:0 var(--edge) 14px;max-width:none;width:auto}
 }
-@media(max-width:600px){.dock label{display:none}.head p{display:none}}
+@media(max-width:600px){.dock label,.dock .sep{display:none}}
 </style>
 </head>
 <body>
-<nav class="scroll"><a href="#explode">3D 爆炸圖</a><a href="#compute">算力怎麼算</a><a href="#roofline">Roofline 與 LLM</a><a href="#verify">在自己的 Thor 上驗證</a><a href="#sources">出處</a></nav>
+<nav class="scroll"><a href="#explode">Model</a><a href="#compute">Compute</a><a href="#roofline">Roofline &amp; LLMs</a><a href="#verify">Check on your Thor</a><a href="#sources">Sources</a></nav>
 
 <section class="hero" id="explode">
   <div class="head">
-    <h1>Jetson AGX Thor：把 2560 個 CUDA 核心一層層拆開</h1>
-    <p class="mute">拖曳旋轉、滾輪縮放；點一層會飛進去，點紅框那塊會飛進下一層。</p>
+    <h1>Inside Jetson AGX Thor: <span>2,560 CUDA cores</span>, layer by layer</h1>
+    <p class="mute">Click the green-framed block to zoom in. Scroll to zoom, drag to pan.</p>
   </div>
-  <div id="stage" aria-label="Jetson Thor 五層 3D 爆炸圖"><p id="s3d">載入 3D 模型中…</p><div id="tip"></div></div>
-  <div class="card" aria-live="polite">
-    <div class="big" id="pBig"></div>
-    <h2 id="pTitle"></h2>
-    <p id="pText"></p>
-    <dl class="facts" id="pFacts"></dl>
-  </div>
-  <div class="dock">
-    <button id="ov">總覽</button>
-    <span id="lbtn" style="display:contents"></span>
-    <button id="tour">▶ 飛進去</button>
-    <label>間距 <input type="range" id="gap" min="0.6" max="6" step="0.1" value="4.2"></label>
+  <div class="scene">
+    <div id="stage" aria-label="Jetson Thor 3D model"><p id="s3d">Loading 3D model…</p><div id="tip"></div></div>
+    <div class="card" aria-live="polite">
+      <div class="crumb" id="pCrumb"></div>
+      <div class="big" id="pBig"></div>
+      <h2 id="pTitle"></h2>
+      <p id="pText"></p>
+      <dl class="facts" id="pFacts"></dl>
+      <div class="legend"><span><i style="background:#5f9a1e"></i>Compute</span><span><i style="background:#3466ad"></i>Memory &amp; caches</span><span><i style="background:#6d5bb0"></i>Control &amp; CPU</span><span><i style="background:#59616b"></i>Other units</span></div>
+    </div>
+    <div class="dock">
+      <span class="seg"><button id="mTop" aria-pressed="true">Top view</button><button id="m3d" aria-pressed="false">Exploded 3D</button></span>
+      <span class="sep"></span>
+      <span id="lbtn" style="display:contents"></span>
+      <button id="tour">▶ Zoom tour</button>
+      <label id="gapL" hidden>Spacing <input type="range" id="gap" min="0.6" max="6" step="0.1" value="4.2"></label>
+    </div>
   </div>
 </section>
 
 <section class="band" id="compute"><div class="wrap">
-<h2>算力怎麼算：2070 TFLOPS 是 FP4＋稀疏</h2>
-<p>官方的 2070 TFLOPS 是最有利的條件（FP4、2:4 結構化稀疏、最高時脈）。換成一般 LLM 推論常用的 FP16／BF16 dense，大約是 258 TFLOPS，是頭條數字的 1/8。下面調參數就能看到每個因子乘出來的結果。</p>
+<h2>Where 2,070 TFLOPS comes from: FP4 with sparsity</h2>
+<p>The headline 2,070 TFLOPS assumes the best case: FP4, 2:4 structured sparsity and the top GPU clock. At FP16/BF16 dense, the usual format for LLM inference, Thor delivers about 258 TFLOPS, one eighth of the headline. Change the inputs to see each factor in the product.</p>
 <div class="calc">
   <div>
     <div class="ctrl">
-      <label>模組 <select id="mod"><option value="t5">T5000（AGX Thor）</option><option value="t4">T4000</option></select></label>
-      <label>精度 <select id="prec"></select></label>
+      <label>Module <select id="mod"><option value="t5">T5000 (AGX Thor)</option><option value="t4">T4000</option></select></label>
+      <label>Precision <select id="prec"></select></label>
     </div>
     <div class="ctrl">
-      <button id="sp" aria-pressed="false">2:4 稀疏</button>
-      <label>GPU 時脈 <input type="range" id="clk" min="300" max="1575" step="5"> <span id="clkv"></span></label>
+      <button id="sp" aria-pressed="false">2:4 sparsity</button>
+      <label>GPU clock <input type="range" id="clk" min="300" max="1575" step="5"> <span id="clkv"></span></label>
     </div>
     <div class="result" id="res"></div>
     <p class="formula" id="form"></p>
-    <p class="mute">時脈拉桿模擬低功耗模式（nvpmodel 會壓 GPU 時脈）。算力跟時脈成正比，實際跑得到的通常只有峰值的五到七成。</p>
+    <p class="mute">The clock slider stands in for lower power modes, where nvpmodel caps the GPU clock. Throughput scales linearly with clock. Real kernels typically reach 50–70% of peak.</p>
   </div>
   <div class="scroll">
-    <table id="tbl"><thead><tr><th>精度</th><th>每 Tensor Core 每 clock FMA</th><th>Dense TFLOPS</th><th>稀疏 TFLOPS</th></tr></thead><tbody></tbody></table>
-    <p class="mute">FP4／FP8／FP16 對得上 NVIDIA 公布的 2070／1035／517 TFLOPS（稀疏）。TF32 與 FP32 是用 Blackwell 的一般比例推算的，NVIDIA 沒公布 Thor 的數字，算是推測。</p>
+    <table id="tbl"><thead><tr><th>Precision</th><th>FMA / clock / Tensor Core</th><th>Dense TFLOPS</th><th>Sparse TFLOPS</th></tr></thead><tbody></tbody></table>
+    <p class="mute">FP4, FP8 and FP16 match NVIDIA's published 2,070 / 1,035 / 517 sparse TFLOPS. TF32 and FP32 are derived from general Blackwell ratios; NVIDIA has not published them for Thor.</p>
   </div>
 </div>
 <div class="note">
-<h3>96 個 Tensor Core 還是 80 個？</h3>
-<p>行銷頁寫「96 fifth-gen Tensor Cores」，但 CUDA 查到的是 20 個 SM。Blackwell 每個 SM 有 4 個 Tensor Core（每個子分區一個），算起來是 80 個。拿 80 個、1.575 GHz、每個每 clock 做 2048 次 FP8 FMA 去算，剛好得到 516 TFLOPS，跟官方的 FP8 dense 517 TFLOPS 一致。datasheet v1.4 也把 Tensor Core 數量拿掉了。這頁以 80 個計算。</p>
+<h3>96 Tensor Cores or 80?</h3>
+<p>Marketing pages say "96 fifth-gen Tensor Cores", but CUDA reports 20 SMs. Blackwell has 4 Tensor Cores per SM, one per sub-partition, which gives 80. With 80 Tensor Cores at 1.575 GHz doing 2,048 FP8 FMAs per clock each, you get 516 TFLOPS, which matches the official 517 TFLOPS FP8 dense figure. Datasheet v1.4 also dropped the Tensor Core count. This page uses 80.</p>
 </div>
 </div></section>
 
 <section class="band" id="roofline"><div class="wrap">
-<h2>Roofline：LLM decode 卡的是記憶體頻寬，不是算力</h2>
-<p>Thor 的 LPDDR5X 頻寬是 273 GB/s。每讀 1 byte 要配上將近 1900 次 FP8 運算（脊點），Tensor Core 才會吃滿。LLM 在 batch=1 decode 時，每個參數只讀一次、做 2 次運算，遠在脊點左邊，所以 token/s 幾乎就等於「頻寬 ÷ 模型大小」。</p>
+<h2>Roofline: LLM decode is limited by memory bandwidth, not compute</h2>
+<p>Thor's LPDDR5X delivers 273 GB/s. To keep the Tensor Cores busy, each byte read needs about 1,900 FP8 operations (the ridge point). At batch 1, LLM decode reads every weight once and does 2 operations with it, far left of the ridge, so tokens per second is roughly bandwidth divided by model size.</p>
 <div class="ctrl">
-  <label>模型參數 <input type="range" id="pm" min="1" max="120" value="8"> <span id="pmv"></span></label>
-  <label>權重精度 <select id="wq"><option value="2">FP16／BF16</option><option value="1" selected>FP8</option><option value="0.5">FP4</option></select></label>
-  <label>同時幾路（batch） <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
+  <label>Parameters <input type="range" id="pm" min="1" max="120" value="8"> <span id="pmv"></span></label>
+  <label>Weight format <select id="wq"><option value="2">FP16 / BF16</option><option value="1" selected>FP8</option><option value="0.5">FP4</option></select></label>
+  <label>Batch (concurrent streams) <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
 </div>
 <div class="grid2">
-  <div class="fig" id="rfig"><svg id="rsvg" role="img" aria-label="Roofline 圖"></svg></div>
+  <div class="fig" id="rfig"><svg id="rsvg" role="img" aria-label="Roofline chart"></svg></div>
   <div>
     <div class="result" id="tok"></div>
     <dl class="facts" id="rfacts" style="font-size:15px"></dl>
-    <p class="mute">只算權重讀取，沒算 KV cache、attention 和 kernel 效率，所以是上限。實測通常是這裡的六到八成；長 context 時 KV cache 會讓它掉更多。</p>
+    <p class="mute">Counts weight reads only. It leaves out the KV cache, attention and kernel efficiency, so it is an upper bound. Measured numbers usually land at 60–80% of it, and drop further at long context as the KV cache grows.</p>
   </div>
 </div>
 </div></section>
 
 <section class="band" id="verify"><div class="wrap">
-<h2>在自己的 Thor 上驗證</h2>
-<p>這頁的 SM 數量、時脈、記憶體大小都能在機器上直接查。register file、shared memory 這些每個 SM 的數字，NVIDIA 沒有針對 Thor 公布，頁面上是用 Blackwell 一般架構的值，應該以 deviceQuery 查到的為準。3D 模型的比例與擺放是示意，不是實際晶片布局。</p>
+<h2>Check it on your own Thor</h2>
+<p>You can read the SM count, clock and memory size straight from the device. NVIDIA has not published per-SM figures such as register file or shared memory size for Thor; this page uses general Blackwell values, so trust deviceQuery over the page.</p>
 <pre><code>python3 -c "import torch;p=torch.cuda.get_device_properties(0);print(p.name,p.multi_processor_count,'SM',f'sm_{p.major}{p.minor}',p.total_memory//2**30,'GiB')"
-sudo nvpmodel -q            # 目前的功耗模式
-sudo jetson_clocks --show   # GPU 目前／最高時脈
-/usr/local/cuda/extras/demo_suite/deviceQuery   # regs/SM、shared mem/SM、L2 大小</code></pre>
+sudo nvpmodel -q            # current power mode
+sudo jetson_clocks --show   # current / max GPU clock
+/usr/local/cuda/extras/demo_suite/deviceQuery   # regs/SM, shared mem/SM, L2 size</code></pre>
 </div></section>
 
 <section class="band" id="sources"><div class="wrap">
-<h2>出處</h2>
+<h2>Sources</h2>
 <ul>
-<li><a href="https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/">NVIDIA Jetson Thor 產品頁</a>（核心數、TPC、1.57 GHz、記憶體）</li>
-<li><a href="https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/">Introducing NVIDIA Jetson Thor（開發者部落格）</a>（各精度 TFLOPS 表）</li>
-<li><a href="https://forums.developer.nvidia.com/t/how-the-2070-tflops-of-jetson-agx-thor-t5000-is-calculated/342806">論壇：2070 TFLOPS 怎麼算的</a>（20 SM、516 TFLOPS 推算）</li>
-<li><a href="https://forums.developer.nvidia.com/t/clarification-on-cuda-core-and-tensor-core-counts-for-jetson-agx-thor/356355">論壇：CUDA Core 與 Tensor Core 數量釐清</a></li>
+<li><a href="https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/">NVIDIA Jetson Thor product page</a>: cores, TPCs, 1.57 GHz, memory, 100 × 87 mm module, 699-pin connector</li>
+<li><a href="https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/">Introducing NVIDIA Jetson Thor (developer blog)</a>: TFLOPS by precision</li>
+<li><a href="https://forums.developer.nvidia.com/t/how-the-2070-tflops-of-jetson-agx-thor-t5000-is-calculated/342806">Forum: how the 2,070 TFLOPS is calculated</a>: 20 SMs, 516 TFLOPS derivation</li>
+<li><a href="https://forums.developer.nvidia.com/t/clarification-on-cuda-core-and-tensor-core-counts-for-jetson-agx-thor/356355">Forum: CUDA core and Tensor Core counts</a></li>
+<li><a href="https://www.yolegroup.com/strategy-insights/nvidia-thor-under-yole-groups-microscope/">Yole Group: NVIDIA Thor under the microscope</a>: 391.2 mm² die (measured on Thor-U)</li>
 </ul>
-<p class="mute">標「推測」的地方是用 Blackwell 一般架構推的，沒有 Thor 專屬的官方數字。</p>
+<p class="mute">Items marked "estimated" use general Blackwell values. The module outline and connector follow NVIDIA's specs; the die floorplan is schematic, since no Thor die shot is public.</p>
 </div></section>
+<footer>Unofficial educational explainer. Not affiliated with or endorsed by NVIDIA. NVIDIA, Jetson and Blackwell are trademarks of NVIDIA Corporation.</footer>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-// 每層的說明卡內容；3D 模組讀 window.LAYERS
 window.LAYERS=[
- {name:'模組',big:'T5000',title:'Jetson AGX Thor 模組',text:'一片模組上有 Thor SoC、128 GB LPDDR5X 統一記憶體和電源管理。CPU 和 GPU 共用同一塊記憶體，不用像獨立顯卡那樣透過 PCIe 搬資料，但頻寬也只有 273 GB/s，大約是 RTX 5090 的 1/7。',
-  facts:[['記憶體','128 GB LPDDR5X，256-bit'],['頻寬','273 GB/s（CPU、GPU 共用）'],['功耗','40–130 W 可調'],['T4000','1536 核、64 GB']]},
- {name:'SoC',big:'14 核 CPU',title:'Thor SoC：CPU 叢集 + Blackwell GPU',text:'14 核 Arm Neoverse-V3AE CPU 負責 ROS、前後處理和控制迴圈；GPU 負責神經網路和大量平行運算。Thor 拿掉了 Orin 的 DLA（深度學習加速器），推論全部交給 GPU 的 Tensor Core。PVA（視覺加速器）和影音編解碼引擎分擔固定功能的工作。',
-  facts:[['CPU','14× Neoverse-V3AE'],['GPU','Blackwell，2560 CUDA 核心'],['記憶體控制器','256-bit LPDDR5X'],['其他','PVA、NVENC/NVDEC、ISP']]},
- {name:'GPU',big:'20 SM',title:'GPU：10 個 TPC，20 個 SM',text:'TPC（Texture Processing Cluster，紋理處理叢集）是 2 個 SM 綁在一起的單位。MIG（把一顆 GPU 切成數個互相隔離的小 GPU）就是以 TPC 為單位切的，例如切一份給感知、一份給 LLM，互不搶資源。所有 SM 共用一塊 L2 cache，再接到 LPDDR5X。',
-  facts:[['TPC','10 個（T4000 為 6 個）'],['SM','20 個 = 10 TPC × 2'],['CUDA 核心','20 × 128 = 2560'],['最高時脈','1.575 GHz']]},
- {name:'SM',big:'128 核',title:'SM（Streaming Multiprocessor，串流多處理器）',text:'SM 是 GPU 真正執行程式的單位。一個 CUDA block 只會在一個 SM 上跑，同一個 block 的執行緒透過 shared memory 交換資料。SM 分成 4 個子分區，每個子分區每個 clock 可以發一道 warp（32 個執行緒）指令。Tensor Memory 是 Blackwell 新加給 Tensor Core 存累加結果的記憶體（推測 Thor 有，因為它和資料中心 Blackwell 屬於同一個指令集家族）。',
-  facts:[['子分區','4 個'],['CUDA 核心','4 × 32 = 128'],['Tensor Core','4 個（每個子分區 1 個）'],['Register file','64K × 32-bit = 256 KB'],['L1 / shared','約 228 KB 可配置（推測）'],['Tensor Memory','256 KB（推測）']]},
- {name:'子分區',big:'32 lanes',title:'SM 子分區：一個 warp scheduler 帶 32 條 lane',text:'warp scheduler 每個 clock 挑一個準備好的 warp，把同一道指令送給 32 條 lane 一起做（SIMT）。一般的 FP32 乘加走 CUDA 核心，每條 lane 每 clock 一次 FMA（乘加，算 2 個 FLOP）；矩陣乘法走 Tensor Core，FP8 時每 clock 2048 次 FMA，是 32 條 lane 加起來的 64 倍。所以模型一定要走 Tensor Core 才快。',
-  facts:[['Warp scheduler','1 個，每 clock 發 1 道指令'],['FP32/INT32 lanes','32 條'],['Tensor Core','1 個，第五代'],['Register file','16K × 32-bit = 64 KB'],['其他','LD/ST、SFU（sin、exp、rsqrt）']]}
+ {name:'Module',big:'T5000',title:'Jetson AGX Thor module',text:'One 100 × 87 mm board carries the Thor SoC, 128 GB of LPDDR5X unified memory and power regulation. CPU and GPU share the same memory, so nothing is copied over PCIe as with a discrete card, but the shared bandwidth is only 273 GB/s, about 1/7 of an RTX 5090. In the real product an integrated thermal transfer plate covers this side.',
+  facts:[['Size','100 × 87 mm, 699-pin B2B'],['Memory','128 GB LPDDR5X, 256-bit'],['Bandwidth','273 GB/s, shared by CPU and GPU'],['Power','40–130 W configurable'],['T4000','1,536 cores, 64 GB']]},
+ {name:'SoC',big:'14 CPU cores',title:'Thor SoC: CPU cluster + Blackwell GPU',text:'The 14-core Arm Neoverse-V3AE CPU runs ROS, pre/post-processing and control loops; the GPU runs neural networks and other parallel work. Thor drops the DLA (deep learning accelerator) that Orin had, so all inference goes to the GPU Tensor Cores. The PVA (vision accelerator) and video codecs handle fixed-function work.',
+  facts:[['Die','≈391 mm², TSMC 4N-class (Thor-U teardown)'],['CPU','14× Neoverse-V3AE'],['GPU','Blackwell, 2,560 CUDA cores'],['Memory ctrl','256-bit LPDDR5X'],['Other','PVA, NVENC/NVDEC, ISP']]},
+ {name:'GPU',big:'20 SMs',title:'GPU: 10 TPCs, 20 SMs',text:'A TPC (Texture Processing Cluster) pairs 2 SMs. MIG (splitting one GPU into isolated smaller GPUs) slices along TPCs, so you can give one slice to perception and another to an LLM without them contending. All SMs share one L2 cache in front of LPDDR5X.',
+  facts:[['TPCs','10 (6 on T4000)'],['SMs','20 = 10 TPCs × 2'],['CUDA cores','20 × 128 = 2,560'],['Max clock','1.575 GHz']]},
+ {name:'SM',big:'128 cores',title:'SM (Streaming Multiprocessor)',text:'The SM is where GPU code actually runs. A CUDA block always runs on one SM, and its threads exchange data through shared memory. Each SM has 4 sub-partitions; each can issue one warp (32 threads) instruction per clock. Tensor Memory is new in Blackwell and holds Tensor Core accumulators (estimated present on Thor, which shares the instruction-set family of datacenter Blackwell).',
+  facts:[['Sub-partitions','4'],['CUDA cores','4 × 32 = 128'],['Tensor Cores','4, one per sub-partition'],['Register file','64K × 32-bit = 256 KB'],['L1 / shared','≈228 KB configurable (estimated)'],['Tensor Memory','256 KB (estimated)']]},
+ {name:'Sub-partition',big:'32 lanes',title:'SM sub-partition: one warp scheduler, 32 lanes',text:'Each clock the warp scheduler picks a ready warp and sends one instruction to all 32 lanes (SIMT). Ordinary FP32 math runs on the CUDA cores, one FMA (multiply-add, 2 FLOPs) per lane per clock. Matrix math runs on the Tensor Core: 2,048 FP8 FMAs per clock, 64× all 32 lanes combined. That is why models must hit the Tensor Cores to be fast.',
+  facts:[['Warp scheduler','1, issues 1 instruction/clock'],['FP32/INT32 lanes','32'],['Tensor Core','1, fifth generation'],['Register file','16K × 32-bit = 64 KB'],['Other','LD/ST, SFU (sin, exp, rsqrt)']]}
 ];
 window.showCard=i=>{
-  const l=LAYERS[i]||{big:'5 層',title:'從模組拆到 Tensor Core',text:'由下往上：模組 → SoC → GPU → SM → SM 子分區。每一層的紅框那塊，用紅色光束連到上一層，就是被放大的部分。點任何一層開始。',facts:[['GPU','2560 CUDA 核心 · 20 SM'],['FP4 稀疏','2070 TFLOPS'],['FP16 dense','258 TFLOPS'],['記憶體','128 GB · 273 GB/s']]};
+  const l=LAYERS[i]||{name:'Overview',big:'5 layers',title:'From the module down to a Tensor Core',text:'Bottom to top: module → SoC → GPU → SM → SM sub-partition. In each layer the green-framed block is the part shown magnified in the layer above; green beams connect them. Click a layer to start.',facts:[['GPU','2,560 CUDA cores · 20 SMs'],['FP4 sparse','2,070 TFLOPS'],['FP16 dense','258 TFLOPS'],['Memory','128 GB · 273 GB/s']]};
+  $('pCrumb').textContent=i<0?'Exploded view':LAYERS.slice(0,i+1).map(x=>x.name).join(' › ');
   $('pBig').textContent=l.big;$('pTitle').textContent=l.title;$('pText').textContent=l.text;
   $('pFacts').innerHTML=l.facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
 };
-showCard(-1);
-setTimeout(()=>{const s=$('s3d');if(s)s.textContent='3D 載入失敗：需要 WebGL，並能連到 cdn.jsdelivr.net'},12000);
+showCard(0);
+setTimeout(()=>{const s=$('s3d');if(s)s.textContent='3D failed to load: needs WebGL and access to cdn.jsdelivr.net'},12000);
 
-// TFLOPS = SM × 4 TC × FMA/clk × 2 FLOP × 稀疏倍率 × clock
+// TFLOPS = SMs × 4 TC × FMA/clk × 2 FLOP × sparsity × clock
 const MOD={t5:{sm:20,clk:1575},t4:{sm:12,clk:1530}};
 const P=[
  {k:'FP4',fma:4096,tc:1},{k:'FP8',fma:2048,tc:1},{k:'INT8',fma:2048,tc:1,u:'TOPS'},{k:'FP16 / BF16',fma:1024,tc:1},
- {k:'TF32（推測）',fma:512,tc:1},{k:'FP32 CUDA 核心',fma:32,tc:0}];
+ {k:'TF32 (estimated)',fma:512,tc:1},{k:'FP32 CUDA cores',fma:32,tc:0}];
 $('prec').innerHTML=P.map((p,i)=>`<option value="${i}" ${i==3?'selected':''}>${p.k}</option>`).join('');
 let sparse=false;
 const tf=(m,p,clk,s)=>m.sm*4*p.fma*2*(s&&p.tc?2:1)*clk*1e6/1e12;
@@ -200,9 +213,9 @@ function calc(first){
   const clk=+c.value;$('clkv').textContent=(clk/1000).toFixed(3)+' GHz';
   $('sp').disabled=!p.tc;$('sp').setAttribute('aria-pressed',sparse&&p.tc);
   const v=tf(m,p,clk,sparse),u=p.u||'TFLOPS';
-  $('res').innerHTML=`${v<10?v.toFixed(2):Math.round(v).toLocaleString()} <small>${u}</small>`;
-  $('form').textContent=`${m.sm} SM × 4 ${p.tc?'Tensor Core':'子分區'} × ${p.fma.toLocaleString()} ${p.tc?'FMA/clk':'lanes'} × 2 FLOP${sparse&&p.tc?' × 2（稀疏）':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
-  $('tbl').tBodies[0].innerHTML=P.map((q,i)=>`<tr class="${i==$('prec').value?'sel':''}"><td>${q.k}</td><td>${q.tc?q.fma.toLocaleString():'128 lanes/SM'}</td><td>${tf(m,q,m.clk,0).toFixed(1)}</td><td>${q.tc?tf(m,q,m.clk,1).toFixed(0):'—'}</td></tr>`).join('');
+  $('res').innerHTML=`${v<10?v.toFixed(2):Math.round(v).toLocaleString('en')} <small>${u}</small>`;
+  $('form').textContent=`${m.sm} SMs × 4 ${p.tc?'Tensor Cores':'sub-partitions'} × ${p.fma.toLocaleString('en')} ${p.tc?'FMA/clk':'lanes'} × 2 FLOP${sparse&&p.tc?' × 2 (sparsity)':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
+  $('tbl').tBodies[0].innerHTML=P.map((q,i)=>`<tr class="${i==$('prec').value?'sel':''}"><td>${q.k}</td><td>${q.tc?q.fma.toLocaleString('en'):'128 lanes/SM'}</td><td>${tf(m,q,m.clk,0).toFixed(1)}</td><td>${q.tc?tf(m,q,m.clk,1).toFixed(0):'—'}</td></tr>`).join('');
 }
 $('mod').onchange=()=>calc(1);$('prec').onchange=()=>calc();$('clk').oninput=()=>calc();
 $('sp').onclick=()=>{sparse=!sparse;calc()};
@@ -216,17 +229,17 @@ function roof(){
   $('pmv').textContent=pm+'B';$('bsv').textContent=bs;
   const peak=peakFor(bpp),ai=2*bs/bpp,att=Math.min(peak,BW*ai);
   const step=Math.max(pm*1e9*bpp/BW,2*pm*1e9*bs/peak),tps=bs/step,gb=pm*bpp,fit=gb<MEM*0.85;
-  $('tok').innerHTML=fit?`${tps<10?tps.toFixed(1):Math.round(tps).toLocaleString()} <small>token/s 總計</small>`:`<span style="color:var(--red)">放不下</span>`;
-  $('rfacts').innerHTML=[['權重大小',`${gb.toFixed(1)} GB / ${MEM} GB`],['每路速度',fit?`${(tps/bs).toFixed(1)} token/s`:'—'],['運算強度',`${ai.toFixed(1)} FLOP/byte`],['脊點',`${Math.round(peak/BW)} FLOP/byte`],['瓶頸',att<peak?'記憶體頻寬':'Tensor Core 算力'],['頻寬用到',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('tok').innerHTML=fit?`${tps<10?tps.toFixed(1):Math.round(tps).toLocaleString('en')} <small>tokens/s total</small>`:`<span style="color:var(--g)">Doesn't fit</span>`;
+  $('rfacts').innerHTML=[['Weights',`${gb.toFixed(1)} GB / ${MEM} GB`],['Per stream',fit?`${(tps/bs).toFixed(1)} tokens/s`:'—'],['Intensity',`${ai.toFixed(1)} FLOP/byte`],['Ridge point',`${Math.round(peak/BW)} FLOP/byte`],['Bottleneck',att<peak?'Memory bandwidth':'Tensor Core compute'],['Bandwidth used',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
   const W=s.clientWidth,H=s.clientHeight,m={l:52,r:14,t:14,b:40},small=W<520;
   const X=v=>m.l+(Math.log10(v)+1)/5*(W-m.l-m.r),Y=v=>H-m.b-(Math.log10(v)+1)/4.6*(H-m.t-m.b);
   let g='';
   [0.1,1,10,100,1000,10000].forEach(v=>g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="currentColor" opacity=".12"/>`+(small&&v%100==10?'':`<text x="${X(v)}" y="${H-m.b+18}" font-size="12" text-anchor="middle" fill="currentColor">${v}</text>`));
   [0.1,1,10,100,1000].forEach(v=>g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${m.l-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="currentColor">${v}</text>`);
   [[2,'FP16'],[1,'FP8'],[0.5,'FP4']].forEach(([q,n])=>{const pk=peakFor(q)/1e12,r=pk*1e12/BW;
-    g+=`<polyline fill="none" stroke="${q==bpp?'var(--red)':'currentColor'}" stroke-width="${q==bpp?3:1.5}" opacity="${q==bpp?1:.4}" points="${X(0.1)},${Y(BW*0.1/1e12)} ${X(r)},${Y(pk)} ${X(1e4)},${Y(pk)}"/><text x="${W-m.r-4}" y="${Y(pk)-6}" font-size="12" text-anchor="end" fill="currentColor">${n} ${Math.round(pk)}</text>`});
-  g+=`<circle cx="${X(Math.min(ai,1e4))}" cy="${Y(att/1e12)}" r="7" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`;
-  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">運算強度 FLOP/byte</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
+    g+=`<polyline fill="none" stroke="${q==bpp?'var(--g)':'currentColor'}" stroke-width="${q==bpp?3:1.5}" opacity="${q==bpp?1:.4}" points="${X(0.1)},${Y(BW*0.1/1e12)} ${X(r)},${Y(pk)} ${X(1e4)},${Y(pk)}"/><text x="${W-m.r-4}" y="${Y(pk)-6}" font-size="12" text-anchor="end" fill="currentColor">${n} ${Math.round(pk)}</text>`});
+  g+=`<circle cx="${X(Math.min(ai,1e4))}" cy="${Y(att/1e12)}" r="7" fill="var(--g)" stroke="var(--bg)" stroke-width="2"/>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">Arithmetic intensity (FLOP/byte)</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
   s.innerHTML=g;
 }
 ['pm','wq','bs'].forEach(id=>$(id).addEventListener('input',roof));
@@ -243,10 +256,11 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const $=id=>document.getElementById(id), stage=$('stage'), tip=$('tip');
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
-await Promise.race([document.fonts.load('700 40px "Noto Sans TC"'),new Promise(r=>setTimeout(r,2500))]);
+const G=0x76b900;
+await Promise.race([document.fonts.load('700 40px Archivo'),new Promise(r=>setTimeout(r,2500))]);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('s3d').remove();stage.prepend(renderer.domElement);
@@ -255,122 +269,131 @@ const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
 const cam=new THREE.PerspectiveCamera(35,1,0.1,400);
 const ctl=new OrbitControls(cam,renderer.domElement);
-Object.assign(ctl,{enableDamping:true,dampingFactor:.08,minDistance:5,maxDistance:70,maxPolarAngle:Math.PI*.49});
-const key=new THREE.DirectionalLight(0xfff4e6,2.4);key.position.set(9,40,14);key.castShadow=true;
-key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:1,far:90});key.shadow.bias=-.0004;
-const rim=new THREE.DirectionalLight(0x8fb4ff,1.1);rim.position.set(-14,10,-12);
-scene.add(key,key.target,rim,new THREE.HemisphereLight(0xc8d8ff,0x201810,.35));
+Object.assign(ctl,{enableDamping:true,dampingFactor:.08,minDistance:4,maxDistance:80,maxPolarAngle:Math.PI*.49,screenSpacePanning:true});
+const key=new THREE.DirectionalLight(0xffffff,2.3);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:1,far:90});key.shadow.bias=-.0004;
+const rim=new THREE.DirectionalLight(0xd8ffb0,.8);rim.position.set(-14,10,-12);
+scene.add(key,key.target,rim,new THREE.HemisphereLight(0xffffff,0x101010,.35));
 
-// canvas 貼圖：文字直接印在方塊頂面
-function textTex(text,w,d,bg){
+function textTex(text,w,d,bg,ink='#fff'){
   const cw=512,ch=Math.max(40,Math.round(cw*d/w)),c=document.createElement('canvas');c.width=cw;c.height=ch;
   const x=c.getContext('2d');if(bg)bg(x,cw,ch);
-  const L=text.split('\n'),font=s=>`700 ${s}px Archivo,"Noto Sans TC",sans-serif`;
+  const L=text.split('\n'),font=s=>`700 ${s}px Archivo,sans-serif`;
   let fs=Math.min(ch/(L.length*1.45),110);x.font=font(fs);
-  while(fs>8&&Math.max(...L.map(t=>x.measureText(t).width))>cw*.84){fs*=.92;x.font=font(fs)}
+  while(fs>8&&Math.max(...L.map(t=>x.measureText(t).width))>cw*.86){fs*=.92;x.font=font(fs)}
   x.textAlign='center';x.textBaseline='middle';
-  L.forEach((t,k)=>{x.font=font(k?fs*.7:fs);x.fillStyle=k?'rgba(255,255,255,.72)':'#fff';x.fillText(t,cw/2,ch/2+(k-(L.length-1)/2)*fs*1.2)});
+  L.forEach((t,k)=>{x.font=font(k?fs*.7:fs);x.fillStyle=ink;x.globalAlpha=k?.7:1;x.fillText(t,cw/2,ch/2+(k-(L.length-1)/2)*fs*1.2)});
   const T=new THREE.CanvasTexture(c);T.colorSpace=THREE.SRGBColorSpace;T.anisotropy=8;return T;
 }
 function pcbTex(){
   const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');
-  x.fillStyle='#0d3527';x.fillRect(0,0,1024,1024);x.strokeStyle='#17543c';x.lineWidth=3;
+  x.fillStyle='#0f2a1c';x.fillRect(0,0,1024,1024);x.strokeStyle='#1c4630';x.lineWidth=3;
   for(let i=0;i<260;i++){let px=Math.random()*1024,py=Math.random()*1024;x.beginPath();x.moveTo(px,py);
     for(let k=0;k<3;k++){const a=Math.floor(Math.random()*8)*Math.PI/4,l=30+Math.random()*120;px+=Math.cos(a)*l;py+=Math.sin(a)*l;x.lineTo(px,py)}x.stroke()}
   x.fillStyle='#c79a45';for(let i=0;i<500;i++){x.beginPath();x.arc(Math.random()*1024,Math.random()*1024,2.5,0,7);x.fill()}
   const T=new THREE.CanvasTexture(c);T.colorSpace=THREE.SRGBColorSpace;T.anisotropy=8;return T;
 }
-const std=(color,o={})=>new THREE.MeshPhysicalMaterial({color,roughness:.4,metalness:.3,clearcoat:.5,clearcoatRoughness:.3,...o});
+const std=(color,o={})=>new THREE.MeshPhysicalMaterial({color,roughness:.42,metalness:.3,clearcoat:.4,clearcoatRoughness:.3,...o});
 const MAT={
-  pcb:new THREE.MeshStandardMaterial({map:pcbTex(),roughness:.5,metalness:.15}),
+  pcb:new THREE.MeshStandardMaterial({map:pcbTex(),roughness:.78,metalness:0}),
   gold:new THREE.MeshStandardMaterial({color:0xd6a64c,metalness:1,roughness:.25}),
-  steel:new THREE.MeshStandardMaterial({color:0xb9bdc4,metalness:1,roughness:.32}),
-  epoxy:std(0x17181b,{metalness:.05,roughness:.45,clearcoat:.2}),
-  sub:std(0x3e5038,{metalness:.1,roughness:.65,clearcoat:.1}),
+  steel:new THREE.MeshStandardMaterial({color:0xb4b8bd,metalness:1,roughness:.3}),
+  epoxy:std(0x151515,{metalness:.05,roughness:.45,clearcoat:.2}),
+  sub:std(0x2f3a2a,{metalness:.1,roughness:.65,clearcoat:.1}),
   cap:new THREE.MeshStandardMaterial({color:0xb9a079,roughness:.6}),
-  si:new THREE.MeshPhysicalMaterial({color:0x252b46,metalness:.75,roughness:.2,iridescence:1,iridescenceIOR:1.4,iridescenceThicknessRange:[250,700]}),
-  cpu:std(0x46597a),gpu:std(0x2f6656),mem:std(0x6d5838),io:std(0x4b4458),sm:std(0x2f5f6e),tpc:std(0x1a2028,{metalness:.6}),
-  l2:std(0x5a4f86),sub0:std(0x325a73),tmem:std(0x74405f),l1:std(0x4f4a8a),tex:std(0x3c4450),sched:std(0x7a6634),
-  rf:new THREE.MeshPhysicalMaterial({color:0xb87333,metalness:1,roughness:.3}),lane:std(0x4f84a6),tc:std(0x1c1f26,{metalness:.6}),
-  ldst:std(0x3f5b48),sfu:std(0x5b3f48)
+  si:new THREE.MeshPhysicalMaterial({color:0x22262e,metalness:.75,roughness:.22,iridescence:.8,iridescenceIOR:1.4,iridescenceThicknessRange:[250,650]}),
+  cpu:std(0x5b4c9a),gpu:std(0x4f8418),mem:std(0x2c5896),io:std(0x4c535c),sm:std(0x4a7d17),tpc:std(0x15181a,{metalness:.6}),
+  l2:std(0x2c5896),sub0:std(0x467616),tmem:std(0x264c82),l1:std(0x3061a6),tex:std(0x4c535c),sched:std(0x5b4c9a),
+  rf:std(0x3466ad,{metalness:.6,roughness:.28}),lane:std(0x8cc63f,{roughness:.35}),tc:std(0x111311,{metalness:.6}),
+  ldst:std(0x4c535c),sfu:std(0x4c535c)
 };
-const red=new THREE.LineBasicMaterial({color:0xff2d4a,transparent:true});
+const edge=new THREE.LineBasicMaterial({color:G,transparent:true}),ringMat=new THREE.MeshBasicMaterial({color:G,transparent:true,toneMapped:false,depthWrite:false});
 const layers=[],bases=[],hots=[];
-function block(g,{w,h,d,x=0,z=0,y=0,mat,name,info,label,bg,hot,r}){
-  const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,2,r??Math.min(w,h,d)*.2),mat.clone());
-  m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;m.userData={name,info};g.add(m);
-  if(label){const p=new THREE.Mesh(new THREE.PlaneGeometry(w*.94,d*.94),new THREE.MeshBasicMaterial({map:textTex(label,w,d,bg),transparent:true,depthWrite:false,toneMapped:false}));
-    p.rotation.x=-Math.PI/2;p.position.y=h/2+.004;p.raycast=()=>{};m.add(p)}
-  if(hot){const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w*1.04,h*1.1,d*1.04)),red);e.raycast=()=>{};m.add(e);hots[layers.length-1]=m}
+function rr(w,d,r){const s=new THREE.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);
+  s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+const flat=(shape,y)=>{const g=new THREE.ShapeGeometry(shape,8);g.rotateX(-Math.PI/2);g.translate(0,y,0);return g};
+function block(g,{w,h,d,x=0,z=0,y=0,mat,name,info,label,bg,ink,hot,r}){
+  r=r??Math.min(.26,Math.min(w,d)*.14);const bt=Math.min(.012,h*.2);
+  const geo=new THREE.ExtrudeGeometry(rr(w,d,r),{depth:h,bevelEnabled:true,bevelThickness:bt,bevelSize:bt,bevelSegments:2,curveSegments:8});geo.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(geo,mat.clone());m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.userData={name,info};g.add(m);
+  if(label){const p=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,d*.92),new THREE.MeshBasicMaterial({map:textTex(label,w,d,bg,ink),transparent:true,depthWrite:false,toneMapped:false}));
+    p.rotation.x=-Math.PI/2;p.position.y=h+bt+.004;p.raycast=()=>{};m.add(p)}
+  if(hot){const o=rr(w+.16,d+.16,r+.08);o.holes.push(rr(w+.05,d+.05,r+.025));
+    const ring=new THREE.Mesh(flat(o,h+bt+.02),ringMat);ring.raycast=()=>{};m.add(ring);hots[layers.length-1]=m}
   return m;
 }
 function scatter(g,n,mat,size,y,ok){
   const im=new THREE.InstancedMesh(new THREE.BoxGeometry(...size),mat,n),o=new THREE.Object3D();let i=0;
-  while(i<n){const x=(Math.random()-.5)*9.4,z=(Math.random()-.5)*7;if(!ok(x,z))continue;o.position.set(x,y+size[1]/2,z);o.rotation.y=Math.random()<.5?0:Math.PI/2;o.updateMatrix();im.setMatrixAt(i++,o.matrix)}
+  while(i<n){const x=(Math.random()-.5)*9.4,z=(Math.random()-.5)*8;if(!ok(x,z))continue;o.position.set(x,y+size[1]/2,z);o.rotation.y=Math.random()<.5?0:Math.PI/2;o.updateMatrix();im.setMatrixAt(i++,o.matrix)}
   im.castShadow=true;im.raycast=()=>{};g.add(im);
 }
-function layer(baseW,baseD,baseH,mat,name,info){
-  const g=new THREE.Group();g.userData.i=layers.length;layers.push(g);scene.add(g);
-  bases.push(block(g,{w:baseW,h:baseH,d:baseD,mat,name,info,r:.05}));return g;
+function layer(w,d,h,mat,name,info){
+  const i0=layers.length;const g=new THREE.Group();g.userData.i=layers.length;layers.push(g);scene.add(g);
+  bases.push(block(g,{w,h,d,mat,name,info,r:i0?.22:.35}));return g;
 }
 
-// L0 模組
-let g=layer(10,7.4,.16,MAT.pcb,'Jetson AGX Thor 模組','PCB 上有 SoC、LPDDR5X、電源管理');
-block(g,{w:3.4,h:.14,d:3.4,x:-1.6,y:.16,mat:MAT.sub,name:'SoC 封裝基板',info:'承載晶粒，把訊號拉到 PCB'});
-block(g,{w:2.8,h:.16,d:2.8,x:-1.6,y:.3,mat:MAT.steel,name:'Thor SoC（金屬上蓋）',info:'點紅框飛進 SoC',label:'THOR',hot:1});
-[[1.9,-1.3],[3.7,-1.3],[1.9,1.3],[3.7,1.3]].forEach(([x,z])=>block(g,{w:1.5,h:.18,d:1.9,x,z,y:.16,mat:MAT.epoxy,name:'LPDDR5X 記憶體',info:'合計 128 GB，256-bit，273 GB/s（顆數為示意）',label:'LPDDR5X'}));
-[-2.2,-.9,.4].forEach(z=>block(g,{w:.9,h:.14,d:.9,x:-4.3,z,y:.16,mat:MAT.epoxy,name:'PMIC 電源管理 IC',info:'把輸入電壓轉成各區需要的電壓',label:'PMIC'}));
-block(g,{w:7,h:.32,d:.55,z:3.25,y:.16,mat:MAT.epoxy,name:'板對板連接器',info:'接到載板：電源、PCIe、相機、網路',label:'板對板連接器'});
-[[-4.6,-3.3],[4.6,-3.3],[-4.6,3.3],[4.6,3.3]].forEach(([x,z])=>{const t=new THREE.Mesh(new THREE.TorusGeometry(.2,.06,12,32),MAT.gold);t.rotation.x=Math.PI/2;t.position.set(x,.17,z);g.add(t)});
-scatter(g,160,MAT.cap,[.14,.07,.07],.16,(x,z)=>x<.6&&x>-3.8&&Math.abs(z)<2.8&&!(Math.abs(x+1.6)<1.85&&Math.abs(z)<1.85));
+// L0 module: 1 unit = 10 mm, so 100 × 87 mm → 10 × 8.7
+let g=layer(10,8.7,.16,MAT.pcb,'Jetson AGX Thor module','100 × 87 mm; a thermal transfer plate covers this side in the product');
+block(g,{w:3.4,h:.14,d:3.4,x:-1.6,z:-.4,y:.16,mat:MAT.sub,name:'SoC package substrate',info:'Carries the die and fans signals out to the PCB'});
+block(g,{w:2.8,h:.16,d:2.8,x:-1.6,z:-.4,y:.3,mat:MAT.steel,name:'Thor SoC',info:'Click the green frame to zoom into the SoC',label:'THOR',ink:'#2a2d31',hot:1});
+[[1.9,-1.7],[3.7,-1.7],[1.9,.9],[3.7,.9]].forEach(([x,z])=>block(g,{w:1.5,h:.18,d:1.9,x,z,y:.16,mat:MAT.epoxy,name:'LPDDR5X memory',info:'128 GB total, 256-bit, 273 GB/s (package count is illustrative)',label:'LPDDR5X'}));
+[-2.6,-1.3,0].forEach(z=>block(g,{w:.9,h:.14,d:.9,x:-4.3,z,y:.16,mat:MAT.epoxy,name:'PMIC',info:'Power management IC: converts input power into the rails each block needs',label:'PMIC'}));
+block(g,{w:7.4,h:.32,d:.6,z:3.6,y:.16,mat:MAT.epoxy,name:'699-pin B2B connector',info:'Board-to-board connector to the carrier: power, PCIe, cameras, networking',label:'699-pin B2B connector'});
+[[-4.6,-3.95],[4.6,-3.95],[-4.6,3.95],[4.6,3.95]].forEach(([x,z])=>{const t=new THREE.Mesh(new THREE.TorusGeometry(.2,.06,12,32),MAT.gold);t.rotation.x=Math.PI/2;t.position.set(x,.17,z);g.add(t)});
+scatter(g,170,MAT.cap,[.14,.07,.07],.16,(x,z)=>x<.6&&x>-3.8&&z>-3.4&&z<2.6&&!(Math.abs(x+1.6)<1.85&&Math.abs(z+.4)<1.85));
 
 // L1 SoC
-g=layer(8,8,.25,MAT.sub,'Thor SoC 封裝','有機基板上放一顆晶粒');
-block(g,{w:5.6,h:.1,d:5.6,y:.25,mat:MAT.si,name:'Thor 晶粒（die）',info:'CPU、GPU、記憶體控制器都在這塊矽上',r:.02});
-for(let i=0;i<14;i++)block(g,{w:.65,h:.06,d:.52,x:i<7?-2.25:-1.5,z:-2.4+(i%7)*.62,y:.35,mat:MAT.cpu,name:`CPU 核心 ${i}`,info:'Arm Neoverse-V3AE，共 14 核',label:`C${i}`});
-block(g,{w:3.55,h:.07,d:3.8,x:.83,z:-.7,y:.35,mat:MAT.gpu,name:'Blackwell GPU',info:'2560 CUDA 核心，點紅框飛進 GPU',label:'Blackwell GPU\n2560 CUDA 核心',hot:1});
-block(g,{w:3.55,h:.06,d:.4,x:.83,z:1.47,y:.35,mat:MAT.io,name:'固定功能引擎',info:'PVA 視覺加速器、NVENC/NVDEC、ISP',label:'PVA · 編解碼 · ISP'});
-block(g,{w:5.2,h:.06,d:.8,z:2.15,y:.35,mat:MAT.mem,name:'記憶體控制器',info:'256-bit LPDDR5X，CPU 和 GPU 共用',label:'LPDDR5X 控制器 · 256-bit'});
+g=layer(8,8,.25,MAT.sub,'Thor SoC package','Organic substrate carrying one die');
+block(g,{w:5.6,h:.1,d:5.6,y:.25,mat:MAT.si,name:'Thor die',info:'≈391 mm² (≈19.8 mm square). Floorplan here is schematic: no Thor die shot is public',r:.02});
+for(let i=0;i<14;i++)block(g,{w:.65,h:.06,d:.52,x:i<7?-2.25:-1.5,z:-2.4+(i%7)*.62,y:.35,mat:MAT.cpu,name:`CPU core ${i}`,info:'Arm Neoverse-V3AE, 14 cores total',label:`C${i}`});
+block(g,{w:3.55,h:.07,d:3.8,x:.83,z:-.7,y:.35,mat:MAT.gpu,name:'Blackwell GPU',info:'2,560 CUDA cores. Click the green frame to zoom in',label:'Blackwell GPU\n2,560 CUDA cores',hot:1});
+block(g,{w:3.55,h:.06,d:.4,x:.83,z:1.47,y:.35,mat:MAT.io,name:'Fixed-function engines',info:'PVA vision accelerator, NVENC/NVDEC, ISP',label:'PVA · codecs · ISP'});
+block(g,{w:5.2,h:.06,d:.8,z:2.15,y:.35,mat:MAT.mem,name:'Memory controller',info:'256-bit LPDDR5X, shared by CPU and GPU',label:'LPDDR5X controller · 256-bit'});
 scatter(g,140,MAT.cap,[.14,.07,.07],.25,(x,z)=>Math.abs(x)<3.8&&Math.abs(z)<3.6&&(Math.abs(x)>3.05||Math.abs(z)>3.05));
 
 // L2 GPU
-g=layer(8,8,.15,MAT.si,'GPU','10 個 TPC、20 個 SM、共用 L2');
-block(g,{w:7.4,h:.08,d:.7,y:.15,mat:MAT.l2,name:'L2 cache',info:'20 個 SM 共用，再接到 LPDDR5X',label:'L2 cache（20 個 SM 共用）'});
+g=layer(8,8,.15,MAT.si,'GPU','10 TPCs, 20 SMs, shared L2');
+block(g,{w:7.4,h:.08,d:.7,y:.15,mat:MAT.l2,name:'L2 cache',info:'Shared by all 20 SMs, in front of LPDDR5X',label:'L2 cache (shared by 20 SMs)'});
 for(let half=0;half<2;half++)for(let c=0;c<5;c++){
   const t=c+half*5,x=-2.96+c*1.48,zc=half?2.1:-2.1;
-  block(g,{w:1.42,h:.04,d:2.95,x,z:zc,y:.15,mat:MAT.tpc,name:`TPC ${t}`,info:'2 個 SM 一組；MIG 以 TPC 為單位切',r:.02});
-  for(let r=0;r<2;r++){const n=2*t+r;block(g,{w:1.28,h:.12,d:1.25,x,z:zc+(r?.72:-.72),y:.19,mat:MAT.sm,name:`SM ${n}`,info:`屬於 TPC ${t}；128 CUDA 核心、4 Tensor Core${n?'':'。點紅框飛進 SM'}`,label:`SM ${n}\nTPC ${t}`,hot:!n})}
+  block(g,{w:1.42,h:.04,d:2.95,x,z:zc,y:.15,mat:MAT.tpc,name:`TPC ${t}`,info:'2 SMs per TPC; MIG slices along TPCs',r:.02});
+  for(let r=0;r<2;r++){const n=2*t+r;block(g,{w:1.28,h:.12,d:1.25,x,z:zc+(r?.72:-.72),y:.19,mat:MAT.sm,name:`SM ${n}`,info:`In TPC ${t}; 128 CUDA cores, 4 Tensor Cores${n?'':'. Click the green frame to zoom in'}`,label:`SM ${n}\nTPC ${t}`,hot:!n})}
 }
 
 // L3 SM
-g=layer(8,8,.15,MAT.si,'SM','4 個子分區、L1/shared、Tensor Memory');
-for(let k=0;k<4;k++)block(g,{w:3.5,h:.14,d:2.3,x:k%2?1.85:-1.85,z:k<2?-2.55:-.15,y:.15,mat:MAT.sub0,name:`子分區 ${k}`,info:`1 個 warp scheduler、32 lanes、1 Tensor Core${k?'':'。點紅框飛進子分區'}`,label:`子分區 ${k}\n32 lanes · 1 Tensor Core`,hot:!k});
-block(g,{w:7.2,h:.1,d:.6,z:1.45,y:.15,mat:MAT.tmem,name:'Tensor Memory',info:'Tensor Core 的累加暫存，256 KB（推測）',label:'Tensor Memory'});
-block(g,{w:7.2,h:.1,d:.9,z:2.4,y:.15,mat:MAT.l1,name:'L1 / Shared memory',info:'同一個 block 的執行緒在這裡交換資料',label:'L1 / Shared memory'});
-[-2.7,-.9,.9,2.7].forEach(x=>block(g,{w:1.6,h:.1,d:.45,x,z:3.3,y:.15,mat:MAT.tex,name:'Texture 單元',info:'取樣與濾波',label:'TEX'}));
+g=layer(8,8,.15,MAT.si,'SM','4 sub-partitions, L1/shared, Tensor Memory');
+for(let k=0;k<4;k++)block(g,{w:3.5,h:.14,d:2.3,x:k%2?1.85:-1.85,z:k<2?-2.55:-.15,y:.15,mat:MAT.sub0,name:`Sub-partition ${k}`,info:`1 warp scheduler, 32 lanes, 1 Tensor Core${k?'':'. Click the green frame to zoom in'}`,label:`Sub-partition ${k}\n32 lanes · 1 Tensor Core`,hot:!k});
+block(g,{w:7.2,h:.1,d:.6,z:1.45,y:.15,mat:MAT.tmem,name:'Tensor Memory',info:'Tensor Core accumulator storage, 256 KB (estimated)',label:'Tensor Memory'});
+block(g,{w:7.2,h:.1,d:.9,z:2.4,y:.15,mat:MAT.l1,name:'L1 / shared memory',info:'Threads of one block exchange data here',label:'L1 / shared memory'});
+[-2.7,-.9,.9,2.7].forEach(x=>block(g,{w:1.6,h:.1,d:.45,x,z:3.3,y:.15,mat:MAT.tex,name:'Texture unit',info:'Sampling and filtering',label:'TEX'}));
 
-// L4 子分區
-g=layer(8,8,.15,MAT.si,'SM 子分區','scheduler、register file、32 lanes、Tensor Core');
-block(g,{w:7.2,h:.18,d:.8,z:-3.1,y:.15,mat:MAT.sched,name:'Warp scheduler + dispatch',info:'每 clock 挑一個 warp，發一道指令給 32 lanes',label:'Warp scheduler + dispatch'});
-block(g,{w:7.2,h:.16,d:.9,z:-2,y:.15,mat:MAT.rf,name:'Register file',info:'16K × 32-bit = 64 KB，每個執行緒的暫存器',label:'Register file · 64 KB'});
+// L4 sub-partition
+g=layer(8,8,.15,MAT.si,'SM sub-partition','Scheduler, register file, 32 lanes, Tensor Core');
+block(g,{w:7.2,h:.18,d:.8,z:-3.1,y:.15,mat:MAT.sched,name:'Warp scheduler + dispatch',info:'Each clock picks a warp and issues one instruction to 32 lanes',label:'Warp scheduler + dispatch'});
+block(g,{w:7.2,h:.16,d:.9,z:-2,y:.15,mat:MAT.rf,name:'Register file',info:'16K × 32-bit = 64 KB of per-thread registers',label:'Register file · 64 KB'});
 {const im=new THREE.InstancedMesh(new RoundedBoxGeometry(.46,.32,.46,2,.07),MAT.lane,32),o=new THREE.Object3D();
  for(let i=0;i<32;i++){o.position.set(-3.33+(i%8)*.55,.15+.16,-1.05+Math.floor(i/8)*.55);o.updateMatrix();im.setMatrixAt(i,o.matrix)}
- im.castShadow=im.receiveShadow=true;im.userData={name:'FP32 / INT32 lane × 32',info:'每條每 clock 1 次 FMA；這就是「CUDA 核心」'};g.add(im);
- block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'FP32 / INT32 lane × 32',info:'每條每 clock 1 次 FMA',label:'32 × FP32/INT32 lanes',r:.004})}
-block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core（第五代）',info:'一次算一小塊矩陣乘加：FP8 每 clock 2048 FMA，是 32 lanes 的 64 倍',
-  label:'Tensor Core\n第五代 · FP8 2048 FMA/clk',bg:(x,w,h)=>{x.strokeStyle='rgba(255,45,74,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
-block(g,{w:3.4,h:.12,d:.9,x:-1.85,z:2.4,y:.15,mat:MAT.ldst,name:'LD/ST 單元',info:'讀寫 shared memory 與全域記憶體',label:'LD/ST'});
-block(g,{w:3.4,h:.12,d:.9,x:1.85,z:2.4,y:.15,mat:MAT.sfu,name:'SFU 特殊函數單元',info:'sin、exp、rsqrt 等超越函數',label:'SFU（sin · exp · rsqrt）'});
+ im.castShadow=im.receiveShadow=true;im.userData={name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock. These are the "CUDA cores"'};g.add(im);
+ block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock',label:'32 × FP32/INT32 lanes',r:.004})}
+block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core (5th gen)',info:'Multiplies small matrix tiles: 2,048 FP8 FMAs per clock, 64× the 32 lanes',
+  label:'Tensor Core\n5th gen · 2,048 FP8 FMA/clk',bg:(x,w,h)=>{x.strokeStyle='rgba(118,185,0,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
+block(g,{w:3.4,h:.12,d:.9,x:-1.85,z:2.4,y:.15,mat:MAT.ldst,name:'LD/ST units',info:'Loads and stores to shared and global memory',label:'LD/ST'});
+block(g,{w:3.4,h:.12,d:.9,x:1.85,z:2.4,y:.15,mat:MAT.sfu,name:'SFU',info:'Special function unit: sin, exp, rsqrt',label:'SFU (sin · exp · rsqrt)'});
 
-// 紅色光束：hot 方塊頂面四角 → 上一層底面四角
+// footprint of each hot block and each base, in layer-local coordinates
+const box=new THREE.Box3(),hotFp=[],baseFp=[];
+layers.forEach((l,i)=>{box.setFromObject(bases[i]);baseFp[i]={W:box.max.x-box.min.x,D:box.max.z-box.min.z};
+  if(hots[i]){box.setFromObject(hots[i]);hotFp[i]={cx:(box.min.x+box.max.x)/2,cz:(box.min.z+box.max.z)/2,w:box.max.x-box.min.x,d:box.max.z-box.min.z}}});
+
+// green beams for the exploded view
 const beams=hots.map((h,i)=>{if(!h)return null;
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24),3));
   const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(72),3));
-  const L=new THREE.LineSegments(lg,red),F=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:0xff2d4a,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));
+  const L=new THREE.LineSegments(lg,edge),F=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:G,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));
   L.frustumCulled=F.frustumCulled=false;scene.add(L,F);return {i,h,L,F}});
 const bA=new THREE.Box3(),bB=new THREE.Box3();
 function updBeams(){beams.forEach(b=>{if(!b)return;
-  const vis=layers[b.i+1].position.y-layers[b.i].position.y<gap*1.5+.01;b.L.visible=b.F.visible=vis;if(!vis)return;
+  const vis=mode=='3d'&&layers[b.i+1].position.y-layers[b.i].position.y<gap*1.5+.01;b.L.visible=b.F.visible=vis;if(!vis)return;
   bA.setFromObject(b.h);bB.setFromObject(bases[b.i+1]);
   const a=[[bA.min.x,bA.min.z],[bA.max.x,bA.min.z],[bA.max.x,bA.max.z],[bA.min.x,bA.max.z]].map(([x,z])=>[x,bA.max.y,z]);
   const c=[[bB.min.x,bB.min.z],[bB.max.x,bB.min.z],[bB.max.x,bB.max.z],[bB.min.x,bB.max.z]].map(([x,z])=>[x,bB.min.y,z]);
@@ -379,59 +402,99 @@ function updBeams(){beams.forEach(b=>{if(!b)return;
     [a[k],a[n],c[n],a[k],c[n],c[k]].forEach((p,j)=>fp.setXYZ(6*k+j,...p))}
   lp.needsUpdate=fp.needsUpdate=true})}
 
-// 版面：間距、聚焦（上面的層抬走）、鏡頭飛行
-let gap=4.2,focus=-1,fly=null,tour=null;
+// state
+let mode='top',gap=4.2,focus=0,fly=null,zoom=null,queue=[],tour=null;
 const tagEls=layers.map((_,i)=>{const d=document.createElement('div');d.className='tagl';d.textContent=LAYERS[i].name;stage.appendChild(d);return d});
 $('lbtn').innerHTML=LAYERS.map((l,i)=>`<button data-i="${i}">${l.name}</button>`).join('');
-const targetY=i=>i*gap+(focus>=0&&i>focus?40:0);
 const DIR=new THREE.Vector3(1,.78,1.25).normalize();
-function go(i,user=true){
-  if(user&&tour){clearInterval(tour);tour=null;$('tour').setAttribute('aria-pressed',false)}
-  focus=i;showCard(i);offset();
-  [...$('lbtn').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));$('ov').setAttribute('aria-pressed',i<0);
-  tagEls.forEach((t,j)=>t.classList.toggle('on',j==i));
-  const asp=Math.max(1,1.3/cam.aspect),tgt=i<0?new THREE.Vector3(0,2*gap,0):new THREE.Vector3(0,i*gap+.2,0);
-  const dist=(i<0?26+gap*3.4:16)*asp;
-  fly={t0:performance.now(),dur:reduce?1:1300,p0:cam.position.clone(),q0:ctl.target.clone(),p1:tgt.clone().addScaledVector(DIR,dist),q1:tgt};
+const setT=(l,s,x,z,y)=>{l.scale.set(s,1,s);l.position.set(x,y,z)};
+// free screen area between the info card and the dock, in stage pixels
+function region(){const w=stage.clientWidth,h=stage.clientHeight;if(w<=900)return{L:8,R:w-8,T:8,B:h-8,w,h};
+  const sr=stage.getBoundingClientRect(),cr=document.querySelector('.card').getBoundingClientRect(),dr=document.querySelector('.dock').getBoundingClientRect();
+  return{L:parseFloat(getComputedStyle(document.querySelector('.head')).paddingLeft),R:cr.left-sr.left-28,T:12,B:dr.top-sr.top-14,w,h}}
+function offset(){const g=region();cam.setViewOffset(g.w,g.h,g.w/2-(g.L+g.R)/2,g.h/2-(g.T+g.B)/2,g.w,g.h)}
+function flyTo(tgt,pos,dur=1200){fly={t0:performance.now(),dur:reduce?1:dur,p0:cam.position.clone(),q0:ctl.target.clone(),p1:pos,q1:tgt}}
+function fitTop(){const g=region(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),f=baseFp[Math.max(0,focus)];
+  const H=Math.max(f.D*1.05*g.h/((g.B-g.T)*2*t),f.W*1.05*g.w/((g.R-g.L)*2*t*cam.aspect))+.3;
+  flyTo(new THREE.Vector3(0,0,0),new THREE.Vector3(0,H,H*.02),900)}
+function marks(i){
+  [...$('lbtn').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
+  tagEls.forEach((t,j)=>t.classList.toggle('on',j==i));showCard(i);
 }
-$('lbtn').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
-$('ov').onclick=()=>go(-1);
-$('gap').oninput=e=>{gap=+e.target.value;if(focus<0)go(-1,false)};
-$('tour').onclick=()=>{if(tour){go(focus);return}let k=0;go(0,false);$('tour').setAttribute('aria-pressed',true);
-  tour=setInterval(()=>{if(++k>4){clearInterval(tour);tour=null;$('tour').setAttribute('aria-pressed',false);return}go(k,false)},3000)};
-ctl.addEventListener('start',()=>{fly=null;if(tour){clearInterval(tour);tour=null;$('tour').setAttribute('aria-pressed',false)}});
+function stopTour(){if(tour){clearTimeout(tour);tour=null;$('tour').setAttribute('aria-pressed',false)}}
 
-// 滑鼠：hover 提示、點擊聚焦
+// top view: zoom continuously from layer a into a±1
+function step(){
+  if(zoom||!queue.length)return;
+  const b=queue.shift(),a=focus,inn=b>a,lo=inn?a:b,hi=inn?b:a,f=hotFp[lo],k=Math.min(f.w/baseFp[hi].W,f.d/baseFp[hi].D);
+  layers[lo].visible=layers[hi].visible=true;
+  zoom={t0:performance.now(),dur:reduce?1:1100,lo,hi,f,k,inn};
+  focus=b;marks(b);
+}
+function goTop(i){stopIfUser();if(i===focus&&!zoom&&!queue.length){fitTop();return}
+  const from=queue.length?queue[queue.length-1]:focus;for(let s=from;s!==i;s+=Math.sign(i-s))queue.push(s+Math.sign(i-s));fitTop();step()}
+let userAct=true;function stopIfUser(){if(userAct)stopTour()}
+
+// exploded 3D view
+function go3d(i){stopIfUser();focus=i;marks(i);offset();
+  const g=region(),asp=Math.max(1,1.25*g.w/(g.R-g.L)/cam.aspect,g.h/(g.B-g.T)),tgt=i<0?new THREE.Vector3(0,2*gap,0):new THREE.Vector3(0,i*gap+.2,0);
+  flyTo(tgt,tgt.clone().addScaledVector(DIR,(i<0?26+gap*3.4:16)*asp))}
+const go=i=>mode=='top'?goTop(i):go3d(i);
+
+function setMode(m){stopTour();mode=m;queue=[];zoom=null;
+  $('mTop').setAttribute('aria-pressed',m=='top');$('m3d').setAttribute('aria-pressed',m=='3d');$('gapL').hidden=m!='3d';
+  ctl.enableRotate=m=='3d';
+  layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setT(l,1,0,0,m=='3d'?i*gap:0)});
+  if(m=='top'){focus=Math.max(0,focus);marks(focus);offset();fitTop()}else go3d(-1);
+}
+$('mTop').onclick=()=>setMode('top');$('m3d').onclick=()=>setMode('3d');
+$('lbtn').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
+$('gap').oninput=e=>{gap=+e.target.value;if(focus<0)go3d(-1)};
+$('tour').onclick=()=>{if(tour){stopTour();return}
+  $('tour').setAttribute('aria-pressed',true);userAct=false;
+  if(mode=='3d')go3d(0);else{queue=[];if(focus!==0)goTop(0)}
+  let k=0;const next=()=>{if(!tour)return;if(zoom||queue.length){tour=setTimeout(next,300);return}
+    if(++k>4){stopTour();userAct=true;return}userAct=false;go(k);userAct=true;tour=setTimeout(next,mode=='3d'?3000:2400)};
+  tour=setTimeout(next,mode=='3d'?3000:2000);userAct=true};
+ctl.addEventListener('start',()=>{fly=null;stopTour()});
+
+// pointer: hover tips, click to zoom
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let hov=null,down=null;
 function pick(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
-  const hit=ray.intersectObjects(layers,true).find(h=>h.object.userData.name&&h.object.visible);return hit&&hit.object}
+  const hit=ray.intersectObjects(layers.filter(l=>l.visible),true).find(h=>h.object.userData.name);return hit&&hit.object}
 function layerOf(o){while(o&&o.userData.i===undefined)o=o.parent;return o?o.userData.i:-1}
-function setHov(o){if(hov===o)return;if(hov&&hov.material.emissive)hov.material.emissive.setHex(0);hov=o;if(o&&o.material.emissive)o.material.emissive.setHex(0x1e2a36)}
-renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons){tip.style.display='none';return}
+function setHov(o){if(hov===o)return;if(hov&&hov.material.emissive)hov.material.emissive.setHex(0);hov=o;if(o&&o.material.emissive)o.material.emissive.setHex(0x22330c)}
+renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons||zoom){tip.style.display='none';return}
   const o=pick(e);setHov(o);if(!o){tip.style.display='none';renderer.domElement.style.cursor='';return}
-  renderer.domElement.style.cursor='pointer';tip.innerHTML='';const b=document.createElement('b');b.textContent=o.userData.name;tip.append(b,o.userData.info||'');
+  renderer.domElement.style.cursor=hots.includes(o)?'zoom-in':'default';tip.innerHTML='';const b=document.createElement('b');b.textContent=o.userData.name;tip.append(b,o.userData.info||'');
   const r=stage.getBoundingClientRect();tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,r.width-290)+'px';tip.style.top=(e.clientY-r.top+14)+'px'});
 renderer.domElement.addEventListener('pointerleave',()=>{setHov(null);tip.style.display='none'});
 renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
-  const o=pick(e);if(!o)return;const i=layerOf(o);go(hots[i]===o&&i<4?i+1:i)});
+  const o=pick(e);if(!o)return;const i=layerOf(o);if(hots[i]===o&&i<4)go(i+1);else if(mode=='3d')go3d(i)});
 
-function offset(){const w=stage.clientWidth,h=stage.clientHeight;if(w>900)cam.setViewOffset(w,h,focus<0?-w*.03:w*.11,focus<0?-h*.01:h*.03,w,h);else cam.clearViewOffset()}
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;offset();cam.updateProjectionMatrix()}
-const ro3=new ResizeObserver(resize);ro3.observe(stage);resize();
-layers.forEach((l,i)=>l.position.y=i*gap);go(-1,false);fly.dur=1;
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();offset()}
+const snap=()=>{if(fly){cam.position.copy(fly.p1);ctl.target.copy(fly.q1);fly=null}};
+const ro3=new ResizeObserver(()=>{resize();if(mode=='top'&&!zoom&&!tour){fitTop();snap()}});ro3.observe(stage);resize();
+setMode('top');snap();
 
-let running=true;new IntersectionObserver(([en])=>{running=en.isIntersecting;if(running)requestAnimationFrame(loop)}).observe(stage);
-const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,v=new THREE.Vector3();
-function loop(now){
-  if(!running)return;
-  layers.forEach((l,i)=>{l.position.y+=(targetY(i)-l.position.y)*(reduce?1:.09)});
+let running=true;new IntersectionObserver(([en])=>{const was=running;running=en.isIntersecting;if(running&&!was)requestAnimationFrame(loop)}).observe(stage);
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,v=new THREE.Vector3(),lerp=(a,b,t)=>a+(b-a)*t;
+function loop(){
+  if(!running)return;const now=performance.now();
+  if(mode=='3d')layers.forEach((l,i)=>{const ty=i*gap+(focus>=0&&i>focus?40:0);l.position.y+=(ty-l.position.y)*(reduce?1:.09)});
+  if(zoom){const z=zoom,t=ease(Math.min(1,(now-z.t0)/z.dur)),p=z.inn?t:1-t,{cx,cz}=z.f;
+    // p=0: lower layer fills view; p=1: upper layer fills view (lower blown up around its hot block)
+    const sl=lerp(1,1/z.k,p);setT(layers[z.lo],sl,cx*(1-p)-sl*cx,cz*(1-p)-sl*cz,0);
+    const su=lerp(z.k,1,p);setT(layers[z.hi],su,cx*(1-p),cz*(1-p),.35*(1-p)+.01);
+    if(t>=1){layers[z.inn?z.lo:z.hi].visible=false;setT(layers[z.lo],1,0,0,0);setT(layers[z.hi],1,0,0,0);zoom=null;step()}}
   if(fly){const k=ease(Math.min(1,(now-fly.t0)/fly.dur));cam.position.lerpVectors(fly.p0,fly.p1,k);ctl.target.lerpVectors(fly.q0,fly.q1,k);if(k>=1)fly=null}
-  key.target.position.copy(ctl.target);key.position.copy(ctl.target).add(v.set(9,30,14));
-  red.opacity=.65+.35*Math.sin(now/350);
+  key.target.position.copy(ctl.target);key.position.copy(ctl.target).add(v.set(7,30,11));
+  edge.opacity=ringMat.opacity=.7+.3*Math.sin(now/350);
   ctl.update();updBeams();
   const w=stage.clientWidth,h=stage.clientHeight;
-  layers.forEach((l,i)=>{v.set(-4.2,l.position.y+.3,3.9).project(cam);const t=tagEls[i],off=v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1;
+  layers.forEach((l,i)=>{const t=tagEls[i];if(mode!='3d'){t.style.display='none';return}
+    v.set(-4.2,l.position.y+.3,3.9).project(cam);const off=v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1;
     t.style.display=off?'none':'';t.style.transform=`translate(${Math.max(4,(v.x+1)/2*w-60)}px,${(1-v.y)/2*h}px)`});
   renderer.render(scene,cam);requestAnimationFrame(loop);
 }

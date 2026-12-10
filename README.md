@@ -1,6 +1,6 @@
 # Jetson Thor GPU 爆炸圖
 
-Jetson AGX Thor GPU 的互動式教學頁：模組 → SoC → GPU → SM → 子分區的爆炸圖、各精度算力計算機、LLM roofline 估算。
+Jetson AGX Thor GPU 的英文互動教學頁：從模組一路放大到 SM 子分區的 top view（另有 3D 爆炸圖）、各精度算力計算機、LLM roofline 估算。
 
 ## 使用
 
