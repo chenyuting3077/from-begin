@@ -20,7 +20,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Archivo",syst
 .wrap{max-width:none}
 h1,h2{font-weight:800;font-stretch:108%;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
 h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(26px,3.2vw,36px)}h3{font-size:20px;margin:0 0 .3em}
-p{max-width:68ch}.mute{color:var(--mute);font-size:14px}a{color:inherit}
+p{max-width:66ch;color:#d9d9d9}.band p{font-size:17px;line-height:1.7}.band h2{margin-bottom:.55em}.band h2+p{margin-top:0}
+.mute,.band p.mute{color:var(--mute);font-size:14px;line-height:1.6}
+.facts,table,.result,.formula{font-variant-numeric:tabular-nums}a{color:inherit}
 nav.scroll{display:flex;gap:22px;padding:14px var(--edge);font-size:15px;white-space:nowrap;border-bottom:1px solid var(--line)}
 pre,.scroll{overflow-x:auto}.scroll a{flex:none;text-decoration:none;color:var(--mute)}.scroll a:hover{color:var(--ink)}
 code{overflow-wrap:anywhere;font-size:14px}pre{background:var(--bg2);border:1px solid var(--line);padding:16px 18px;border-radius:12px}
@@ -37,13 +39,13 @@ code{overflow-wrap:anywhere;font-size:14px}pre{background:var(--bg2);border:1px 
 .tagl.on{border-color:var(--g);color:var(--g)}
 #tip{position:absolute;pointer-events:none;background:rgba(12,12,12,.94);border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g);border-radius:10px;padding:9px 12px;font-size:14px;max-width:280px;display:none;z-index:3}
 #tip b{display:block}
-.card{position:absolute;right:var(--edge);top:16px;width:min(380px,32vw);z-index:2;background:rgba(14,14,14,.88);backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:inset 0 3px 0 var(--g),0 20px 50px rgba(0,0,0,.5);border-radius:16px;padding:20px 22px}
+.card{position:absolute;right:var(--edge);top:16px;width:min(400px,33vw);z-index:2;background:rgba(14,14,14,.88);backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:inset 0 3px 0 var(--g),0 20px 50px rgba(0,0,0,.5);border-radius:16px;padding:20px 22px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .card .crumb{font-size:13px;color:var(--mute);margin-bottom:6px}
-.card .big{font-size:clamp(36px,4vw,50px);font-weight:800;font-stretch:108%;line-height:1;color:var(--g)}
-.card h2{font-size:21px;margin:.35em 0}.card p{font-size:15px;margin:.4em 0}
-.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0 0;font-size:14px}
+.card .big{font-size:clamp(34px,3.6vw,46px);font-weight:800;font-stretch:108%;line-height:1;color:var(--g)}
+.card h2{font-size:20px;line-height:1.25;margin:.4em 0 .5em}.card p{font-size:16px;line-height:1.6;margin:0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:16px 0 0;font-size:15px;line-height:1.45}
 .facts dt{font-weight:700;white-space:nowrap;color:var(--mute)}.facts dd{margin:0}
 .dock{position:absolute;left:var(--edge);bottom:14px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(14,14,14,.88);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:7px;width:max-content;max-width:calc(100% - 2*var(--edge))}
 .seg{display:flex;gap:2px;background:#050505;border:1px solid var(--line);border-radius:12px;padding:2px}.seg button{border:0;background:none;min-height:40px}
@@ -108,8 +110,8 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
 </section>
 
 <section class="band" id="compute"><div class="wrap">
-<h2>Where 2,070 TFLOPS comes from: FP4 with sparsity</h2>
-<p>The headline 2,070 TFLOPS assumes the best case: FP4, 2:4 structured sparsity and the top GPU clock. At FP16/BF16 dense, the usual format for LLM inference, Thor delivers about 258 TFLOPS, one eighth of the headline. Change the inputs to see each factor in the product.</p>
+<h2>How fast is it? 2,070 TFLOPS is the best case</h2>
+<p>TFLOPS means trillions of calculations per second. The headline number is simply cores × work per clock × clock speed. It uses FP4, a tiny 4-bit number format, and sparsity, which skips half of the numbers because they are zero. With the 16-bit numbers most AI models use, Thor does about 258 TFLOPS. Fewer bits per number means more calculations per clock, but less precision.</p>
 <div class="calc">
   <div>
     <div class="ctrl">
@@ -122,40 +124,40 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
     </div>
     <div class="result" id="res"></div>
     <p class="formula" id="form"></p>
-    <p class="mute">The clock slider stands in for lower power modes, where nvpmodel caps the GPU clock. Throughput scales linearly with clock. Real kernels typically reach 50–70% of peak.</p>
+    <p class="mute">Lower power modes slow the clock, and speed drops in proportion. Real programs usually reach 50–70% of these peaks.</p>
   </div>
   <div class="scroll">
-    <table id="tbl"><thead><tr><th>Precision</th><th>FMA / clock / Tensor Core</th><th>Dense TFLOPS</th><th>Sparse TFLOPS</th></tr></thead><tbody></tbody></table>
-    <p class="mute">FP4, FP8 and FP16 match NVIDIA's published 2,070 / 1,035 / 517 sparse TFLOPS. TF32 and FP32 are derived from general Blackwell ratios; NVIDIA has not published them for Thor.</p>
+    <table id="tbl"><thead><tr><th>Precision</th><th>Multiply-adds per clock, per Tensor Core</th><th>Dense TFLOPS</th><th>Sparse TFLOPS</th></tr></thead><tbody></tbody></table>
+    <p class="mute">FP4, FP8 and FP16 match NVIDIA's published 2,070 / 1,035 / 517 sparse TFLOPS. TF32 and FP32 are estimates; NVIDIA has not published them for Thor.</p>
   </div>
 </div>
 <div class="note">
 <h3>96 Tensor Cores or 80?</h3>
-<p>Marketing pages say "96 fifth-gen Tensor Cores", but CUDA reports 20 SMs. Blackwell has 4 Tensor Cores per SM, one per sub-partition, which gives 80. With 80 Tensor Cores at 1.575 GHz doing 2,048 FP8 FMAs per clock each, you get 516 TFLOPS, which matches the official 517 TFLOPS FP8 dense figure. Datasheet v1.4 also dropped the Tensor Core count. This page uses 80.</p>
+<p>NVIDIA's marketing says 96 Tensor Cores, but the GPU reports 20 SMs with 4 Tensor Cores each, which makes 80. Using 80 reproduces NVIDIA's own FP8 figure exactly (516 vs 517 TFLOPS), and the latest datasheet no longer lists a count. This page uses 80.</p>
 </div>
 </div></section>
 
 <section class="band" id="roofline"><div class="wrap">
-<h2>Roofline: LLM decode is limited by memory bandwidth, not compute</h2>
-<p>Thor's LPDDR5X delivers 273 GB/s. To keep the Tensor Cores busy, each byte read needs about 1,900 FP8 operations (the ridge point). At batch 1, LLM decode reads every weight once and does 2 operations with it, far left of the ridge, so tokens per second is roughly bandwidth divided by model size.</p>
+<h2>Why chatbots on Thor are limited by memory, not math</h2>
+<p>To write each word (token), a language model reads all of its weights from memory once and does only 2 calculations per weight. The Tensor Cores could do about 1,900 calculations in the time it takes to read one byte, so they mostly sit waiting for data. A good estimate is: words per second ≈ memory speed ÷ model size. Serving several users at once (batch) reuses each weight read, which is how to use more of the math.</p>
 <div class="ctrl">
   <label>Parameters <input type="range" id="pm" min="1" max="120" value="8"> <span id="pmv"></span></label>
   <label>Weight format <select id="wq"><option value="2">FP16 / BF16</option><option value="1" selected>FP8</option><option value="0.5">FP4</option></select></label>
-  <label>Batch (concurrent streams) <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
+  <label>Users at once (batch) <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
 </div>
 <div class="grid2">
   <div class="fig" id="rfig"><svg id="rsvg" role="img" aria-label="Roofline chart"></svg></div>
   <div>
     <div class="result" id="tok"></div>
     <dl class="facts" id="rfacts" style="font-size:15px"></dl>
-    <p class="mute">Counts weight reads only. It leaves out the KV cache, attention and kernel efficiency, so it is an upper bound. Measured numbers usually land at 60–80% of it, and drop further at long context as the KV cache grows.</p>
+    <p class="mute">An upper bound: it counts only reading the weights. Real speed is usually 60–80% of this, and lower with long conversations.</p>
   </div>
 </div>
 </div></section>
 
 <section class="band" id="verify"><div class="wrap">
 <h2>Check it on your own Thor</h2>
-<p>You can read the SM count, clock and memory size straight from the device. NVIDIA has not published per-SM figures such as register file or shared memory size for Thor; this page uses general Blackwell values, so trust deviceQuery over the page.</p>
+<p>These commands print the real SM count, clock and memory on your device. Where this page says estimated, trust the device.</p>
 <pre><code>python3 -c "import torch;p=torch.cuda.get_device_properties(0);print(p.name,p.multi_processor_count,'SM',f'sm_{p.major}{p.minor}',p.total_memory//2**30,'GiB')"
 sudo nvpmodel -q            # current power mode
 sudo jetson_clocks --show   # current / max GPU clock
@@ -178,20 +180,9 @@ sudo jetson_clocks --show   # current / max GPU clock
 <script>
 {
 const $=id=>document.getElementById(id);
-window.LAYERS=[
- {name:'Module',big:'T5000',title:'Jetson AGX Thor module',text:'One 100 × 87 mm board carries the Thor SoC, 128 GB of LPDDR5X unified memory and power regulation. CPU and GPU share the same memory, so nothing is copied over PCIe as with a discrete card, but the shared bandwidth is only 273 GB/s, about 1/7 of an RTX 5090. In the real product an integrated thermal transfer plate covers this side.',
-  facts:[['Size','100 × 87 mm, 699-pin B2B'],['Memory','128 GB LPDDR5X, 256-bit'],['Bandwidth','273 GB/s, shared by CPU and GPU'],['Power','40–130 W configurable'],['T4000','1,536 cores, 64 GB']]},
- {name:'SoC',big:'14 CPU cores',title:'Thor SoC: CPU cluster + Blackwell GPU',text:'The 14-core Arm Neoverse-V3AE CPU runs ROS, pre/post-processing and control loops; the GPU runs neural networks and other parallel work. Thor drops the DLA (deep learning accelerator) that Orin had, so all inference goes to the GPU Tensor Cores. The PVA (vision accelerator) and video codecs handle fixed-function work.',
-  facts:[['Die','≈391 mm², TSMC 4N-class (Thor-U teardown)'],['CPU','14× Neoverse-V3AE'],['GPU','Blackwell, 2,560 CUDA cores'],['Memory ctrl','256-bit LPDDR5X'],['Other','PVA, NVENC/NVDEC, ISP']]},
- {name:'GPU',big:'20 SMs',title:'GPU: 10 TPCs, 20 SMs',text:'A TPC (Texture Processing Cluster) pairs 2 SMs. MIG (splitting one GPU into isolated smaller GPUs) slices along TPCs, so you can give one slice to perception and another to an LLM without them contending. All SMs share one L2 cache in front of LPDDR5X.',
-  facts:[['TPCs','10 (6 on T4000)'],['SMs','20 = 10 TPCs × 2'],['CUDA cores','20 × 128 = 2,560'],['Max clock','1.575 GHz']]},
- {name:'SM',big:'128 cores',title:'SM (Streaming Multiprocessor)',text:'The SM is where GPU code actually runs. A CUDA block always runs on one SM, and its threads exchange data through shared memory. Each SM has 4 sub-partitions; each can issue one warp (32 threads) instruction per clock. Tensor Memory is new in Blackwell and holds Tensor Core accumulators (estimated present on Thor, which shares the instruction-set family of datacenter Blackwell).',
-  facts:[['Sub-partitions','4'],['CUDA cores','4 × 32 = 128'],['Tensor Cores','4, one per sub-partition'],['Register file','64K × 32-bit = 256 KB'],['L1 / shared','≈228 KB configurable (estimated)'],['Tensor Memory','256 KB (estimated)']]},
- {name:'Sub-partition',big:'32 lanes',title:'SM sub-partition: one warp scheduler, 32 lanes',text:'Each clock the warp scheduler picks a ready warp and sends one instruction to all 32 lanes (SIMT). Ordinary FP32 math runs on the CUDA cores, one FMA (multiply-add, 2 FLOPs) per lane per clock. Matrix math runs on the Tensor Core: 2,048 FP8 FMAs per clock, 64× all 32 lanes combined. That is why models must hit the Tensor Cores to be fast.',
-  facts:[['Warp scheduler','1, issues 1 instruction/clock'],['FP32/INT32 lanes','32'],['Tensor Core','1, fifth generation'],['Register file','16K × 32-bit = 64 KB'],['Other','LD/ST, SFU (sin, exp, rsqrt)']]}
-];
+window.LAYERS=[{"name": "Module", "big": "T5000", "title": "The module: a whole computer on one board", "text": "This board is the entire computer: the Thor chip, 128 GB of memory and the power parts. The CPU and GPU share the same memory, so they never have to copy data to each other.", "facts": [["Size", "100 × 87 mm"], ["Memory", "128 GB LPDDR5X"], ["Memory speed", "273 GB/s: how fast data reaches the chip"], ["Power", "40–130 W, adjustable"]]}, {"name": "SoC", "big": "CPU + GPU", "title": "The Thor chip: a CPU and a GPU together", "text": "SoC means system on a chip: several processors on one piece of silicon. The CPU has 14 strong cores for step-by-step work. The GPU has thousands of simple cores that do the same math on lots of data at once, which is exactly what AI needs.", "facts": [["CPU", "14 Arm cores"], ["GPU", "2,560 CUDA cores"], ["Chip area", "≈391 mm² (Thor-U teardown)"]]}, {"name": "GPU", "big": "20 SMs", "title": "The GPU: 20 copies of one building block", "text": "The GPU is made of 20 identical blocks called SMs. Each pair of SMs is a TPC. All SMs share the L2 cache, a small fast memory that keeps recently used data close by.", "facts": [["SMs", "20"], ["TPCs", "10 (pairs of SMs)"], ["CUDA cores", "20 × 128 = 2,560"], ["Clock", "up to 1.575 GHz: 1.575 billion steps per second"]]}, {"name": "SM", "big": "128 cores", "title": "The SM: a small processor of its own", "text": "A GPU program is split into many small groups of threads. Each group runs on one SM and swaps data through the shared memory inside it. Every SM is divided into 4 equal quarters, called sub-partitions.", "facts": [["Quarters", "4 sub-partitions"], ["CUDA cores", "4 × 32 = 128"], ["Tensor Cores", "4, one per quarter"], ["Shared memory", "≈228 KB (estimated)"]]}, {"name": "Sub-partition", "big": "32 + 1", "title": "One quarter: 32 CUDA cores and 1 Tensor Core", "text": "Threads run in teams of 32, called warps. Each clock tick, the scheduler hands one instruction to all 32 cores at once, and each core does one multiply-add. The Tensor Core multiplies whole small matrices instead: 64 times the work of all 32 cores together. That is why AI runs on Tensor Cores.", "facts": [["Scheduler", "1 instruction per clock"], ["CUDA cores", "32, one multiply-add each per clock"], ["Tensor Core", "1, 2,048 FP8 multiply-adds per clock"], ["Registers", "64 KB: each thread's scratch space"]]}];
 window.showCard=i=>{
-  const l=LAYERS[i]||{name:'Overview',big:'5 layers',title:'From the module down to a Tensor Core',text:'Bottom to top: module → SoC → GPU → SM → SM sub-partition. In each layer the green-framed block is the part shown magnified in the layer above; green beams connect them. Click a layer to start.',facts:[['GPU','2,560 CUDA cores · 20 SMs'],['FP4 sparse','2,070 TFLOPS'],['FP16 dense','258 TFLOPS'],['Memory','128 GB · 273 GB/s']]};
+  const l=LAYERS[i]||{"name": "Overview", "big": "5 layers", "title": "From the board down to one Tensor Core", "text": "A GPU is a chip full of small calculators that all work at the same time. Zoom in layer by layer to see how Thor organizes 2,560 of them. The green frame marks the part that the next layer magnifies.", "facts": [["CUDA cores", "2,560"], ["Peak speed", "2,070 TFLOPS (best case, see below)"], ["Memory", "128 GB"]]};
   $('pCrumb').textContent=i<0?'Exploded view':LAYERS.slice(0,i+1).map(x=>x.name).join(' › ');
   $('pBig').textContent=l.big;$('pTitle').textContent=l.title;$('pText').textContent=l.text;
   $('pFacts').innerHTML=l.facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
@@ -214,7 +205,7 @@ function calc(first){
   $('sp').disabled=!p.tc;$('sp').setAttribute('aria-pressed',sparse&&p.tc);
   const v=tf(m,p,clk,sparse),u=p.u||'TFLOPS';
   $('res').innerHTML=`${v<10?v.toFixed(2):Math.round(v).toLocaleString('en')} <small>${u}</small>`;
-  $('form').textContent=`${m.sm} SMs × 4 ${p.tc?'Tensor Cores':'sub-partitions'} × ${p.fma.toLocaleString('en')} ${p.tc?'FMA/clk':'lanes'} × 2 FLOP${sparse&&p.tc?' × 2 (sparsity)':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
+  $('form').textContent=`${m.sm} SMs × 4 ${p.tc?'Tensor Cores':'sub-partitions'} × ${p.fma.toLocaleString('en')} ${p.tc?'multiply-adds/clock':'cores'} × 2 calculations${sparse&&p.tc?' × 2 (sparsity)':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
   $('tbl').tBodies[0].innerHTML=P.map((q,i)=>`<tr class="${i==$('prec').value?'sel':''}"><td>${q.k}</td><td>${q.tc?q.fma.toLocaleString('en'):'128 lanes/SM'}</td><td>${tf(m,q,m.clk,0).toFixed(1)}</td><td>${q.tc?tf(m,q,m.clk,1).toFixed(0):'—'}</td></tr>`).join('');
 }
 $('mod').onchange=()=>calc(1);$('prec').onchange=()=>calc();$('clk').oninput=()=>calc();
@@ -230,7 +221,7 @@ function roof(){
   const peak=peakFor(bpp),ai=2*bs/bpp,att=Math.min(peak,BW*ai);
   const step=Math.max(pm*1e9*bpp/BW,2*pm*1e9*bs/peak),tps=bs/step,gb=pm*bpp,fit=gb<MEM*0.85;
   $('tok').innerHTML=fit?`${tps<10?tps.toFixed(1):Math.round(tps).toLocaleString('en')} <small>tokens/s total</small>`:`<span style="color:var(--g)">Doesn't fit</span>`;
-  $('rfacts').innerHTML=[['Weights',`${gb.toFixed(1)} GB / ${MEM} GB`],['Per stream',fit?`${(tps/bs).toFixed(1)} tokens/s`:'—'],['Intensity',`${ai.toFixed(1)} FLOP/byte`],['Ridge point',`${Math.round(peak/BW)} FLOP/byte`],['Bottleneck',att<peak?'Memory bandwidth':'Tensor Core compute'],['Bandwidth used',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('rfacts').innerHTML=[['Weights',`${gb.toFixed(1)} GB / ${MEM} GB`],['Per user',fit?`${(tps/bs).toFixed(1)} tokens/s`:'—'],['Math per byte read',`${ai.toFixed(1)}`],['Needed to keep cores busy',`${Math.round(peak/BW)} per byte`],['Bottleneck',att<peak?'Memory bandwidth':'Tensor Core compute'],['Bandwidth used',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
   const W=s.clientWidth,H=s.clientHeight,m={l:52,r:14,t:14,b:40},small=W<520;
   const X=v=>m.l+(Math.log10(v)+1)/5*(W-m.l-m.r),Y=v=>H-m.b-(Math.log10(v)+1)/4.6*(H-m.t-m.b);
   let g='';
@@ -239,7 +230,7 @@ function roof(){
   [[2,'FP16'],[1,'FP8'],[0.5,'FP4']].forEach(([q,n])=>{const pk=peakFor(q)/1e12,r=pk*1e12/BW;
     g+=`<polyline fill="none" stroke="${q==bpp?'var(--g)':'currentColor'}" stroke-width="${q==bpp?3:1.5}" opacity="${q==bpp?1:.4}" points="${X(0.1)},${Y(BW*0.1/1e12)} ${X(r)},${Y(pk)} ${X(1e4)},${Y(pk)}"/><text x="${W-m.r-4}" y="${Y(pk)-6}" font-size="12" text-anchor="end" fill="currentColor">${n} ${Math.round(pk)}</text>`});
   g+=`<circle cx="${X(Math.min(ai,1e4))}" cy="${Y(att/1e12)}" r="7" fill="var(--g)" stroke="var(--bg)" stroke-width="2"/>`;
-  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">Arithmetic intensity (FLOP/byte)</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">Calculations per byte read from memory</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
   s.innerHTML=g;
 }
 ['pm','wq','bs'].forEach(id=>$(id).addEventListener('input',roof));
@@ -267,11 +258,11 @@ $('s3d').remove();stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
-const cam=new THREE.PerspectiveCamera(35,1,0.1,400);
+const cam=new THREE.PerspectiveCamera(35,1,0.5,400);
 const ctl=new OrbitControls(cam,renderer.domElement);
 Object.assign(ctl,{enableDamping:true,dampingFactor:.08,minDistance:4,maxDistance:80,maxPolarAngle:Math.PI*.49,screenSpacePanning:true});
 const key=new THREE.DirectionalLight(0xffffff,2.3);key.castShadow=true;
-key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:1,far:90});key.shadow.bias=-.0004;
+key.position.set(7,44,11);key.target.position.set(0,6,0);key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:100});key.shadow.bias=-.0003;key.shadow.normalBias=.02;
 const rim=new THREE.DirectionalLight(0xd8ffb0,.8);rim.position.set(-14,10,-12);
 scene.add(key,key.target,rim,new THREE.HemisphereLight(0xffffff,0x101010,.35));
 
@@ -282,7 +273,7 @@ function textTex(text,w,d,bg,ink='#fff'){
   let fs=Math.min(ch/(L.length*1.45),110);x.font=font(fs);
   while(fs>8&&Math.max(...L.map(t=>x.measureText(t).width))>cw*.86){fs*=.92;x.font=font(fs)}
   x.textAlign='center';x.textBaseline='middle';
-  L.forEach((t,k)=>{x.font=font(k?fs*.7:fs);x.fillStyle=ink;x.globalAlpha=k?.7:1;x.fillText(t,cw/2,ch/2+(k-(L.length-1)/2)*fs*1.2)});
+  L.forEach((t,k)=>{x.font=font(k?fs*.74:fs);x.fillStyle=ink;x.globalAlpha=k?.8:1;x.fillText(t,cw/2,ch/2+(k-(L.length-1)/2)*fs*1.2)});
   const T=new THREE.CanvasTexture(c);T.colorSpace=THREE.SRGBColorSpace;T.anisotropy=8;return T;
 }
 function pcbTex(){
@@ -307,7 +298,7 @@ const MAT={
   rf:std(0x3466ad,{metalness:.6,roughness:.28}),lane:std(0x8cc63f,{roughness:.35}),tc:std(0x111311,{metalness:.6}),
   ldst:std(0x4c535c),sfu:std(0x4c535c)
 };
-const edge=new THREE.LineBasicMaterial({color:G,transparent:true}),ringMat=new THREE.MeshBasicMaterial({color:G,transparent:true,toneMapped:false,depthWrite:false});
+const edge=new THREE.LineBasicMaterial({color:G,transparent:true,opacity:.8}),ringMat=new THREE.MeshBasicMaterial({color:G,transparent:true,opacity:.95,toneMapped:false,depthWrite:false});
 const layers=[],bases=[],hots=[];
 function rr(w,d,r){const s=new THREE.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);
   s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
@@ -316,10 +307,10 @@ function block(g,{w,h,d,x=0,z=0,y=0,mat,name,info,label,bg,ink,hot,r}){
   r=r??Math.min(.26,Math.min(w,d)*.14);const bt=Math.min(.012,h*.2);
   const geo=new THREE.ExtrudeGeometry(rr(w,d,r),{depth:h,bevelEnabled:true,bevelThickness:bt,bevelSize:bt,bevelSegments:2,curveSegments:8});geo.rotateX(-Math.PI/2);
   const m=new THREE.Mesh(geo,mat.clone());m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.userData={name,info};g.add(m);
-  if(label){const p=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,d*.92),new THREE.MeshBasicMaterial({map:textTex(label,w,d,bg,ink),transparent:true,depthWrite:false,toneMapped:false}));
-    p.rotation.x=-Math.PI/2;p.position.y=h+bt+.004;p.raycast=()=>{};m.add(p)}
+  if(label){const p=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,d*.92),new THREE.MeshBasicMaterial({map:textTex(label,w,d,bg,ink),transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    p.rotation.x=-Math.PI/2;p.position.y=h+bt+.01;p.renderOrder=1;p.raycast=()=>{};m.add(p)}
   if(hot){const o=rr(w+.16,d+.16,r+.08);o.holes.push(rr(w+.05,d+.05,r+.025));
-    const ring=new THREE.Mesh(flat(o,h+bt+.02),ringMat);ring.raycast=()=>{};m.add(ring);hots[layers.length-1]=m}
+    const ring=new THREE.Mesh(flat(o,h+bt+.02),ringMat);ring.renderOrder=2;ring.raycast=()=>{};m.add(ring);hots[layers.length-1]=m}
   return m;
 }
 function scatter(g,n,mat,size,y,ok){
@@ -373,10 +364,10 @@ block(g,{w:7.2,h:.18,d:.8,z:-3.1,y:.15,mat:MAT.sched,name:'Warp scheduler + disp
 block(g,{w:7.2,h:.16,d:.9,z:-2,y:.15,mat:MAT.rf,name:'Register file',info:'16K × 32-bit = 64 KB of per-thread registers',label:'Register file · 64 KB'});
 {const im=new THREE.InstancedMesh(new RoundedBoxGeometry(.46,.32,.46,2,.07),MAT.lane,32),o=new THREE.Object3D();
  for(let i=0;i<32;i++){o.position.set(-3.33+(i%8)*.55,.15+.16,-1.05+Math.floor(i/8)*.55);o.updateMatrix();im.setMatrixAt(i,o.matrix)}
- im.castShadow=im.receiveShadow=true;im.userData={name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock. These are the "CUDA cores"'};g.add(im);
- block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock',label:'32 × FP32/INT32 lanes',r:.004})}
-block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core (5th gen)',info:'Multiplies small matrix tiles: 2,048 FP8 FMAs per clock, 64× the 32 lanes',
-  label:'Tensor Core\n5th gen · 2,048 FP8 FMA/clk',bg:(x,w,h)=>{x.strokeStyle='rgba(118,185,0,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
+ im.castShadow=im.receiveShadow=true;im.userData={name:'32 × FP32/INT32 lanes',info:'Each does one multiply-add per clock. These are the CUDA cores'};g.add(im);
+ block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'Each does one multiply-add per clock',label:'32 × FP32/INT32 lanes',r:.004})}
+block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core (5th gen)',info:'Multiplies small matrices: 2,048 multiply-adds per clock, 64× all 32 CUDA cores',
+  label:'Tensor Core\n2,048 multiply-adds per clock',bg:(x,w,h)=>{x.strokeStyle='rgba(118,185,0,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
 block(g,{w:3.4,h:.12,d:.9,x:-1.85,z:2.4,y:.15,mat:MAT.ldst,name:'LD/ST units',info:'Loads and stores to shared and global memory',label:'LD/ST'});
 block(g,{w:3.4,h:.12,d:.9,x:1.85,z:2.4,y:.15,mat:MAT.sfu,name:'SFU',info:'Special function unit: sin, exp, rsqrt',label:'SFU (sin · exp · rsqrt)'});
 
@@ -390,7 +381,7 @@ const beams=hots.map((h,i)=>{if(!h)return null;
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24),3));
   const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(72),3));
   const L=new THREE.LineSegments(lg,edge),F=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:G,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));
-  L.frustumCulled=F.frustumCulled=false;scene.add(L,F);return {i,h,L,F}});
+  L.frustumCulled=F.frustumCulled=false;L.renderOrder=F.renderOrder=3;scene.add(L,F);return {i,h,L,F}});
 const bA=new THREE.Box3(),bB=new THREE.Box3();
 function updBeams(){beams.forEach(b=>{if(!b)return;
   const vis=mode=='3d'&&layers[b.i+1].position.y-layers[b.i].position.y<gap*1.5+.01;b.L.visible=b.F.visible=vis;if(!vis)return;
@@ -408,15 +399,18 @@ const tagEls=layers.map((_,i)=>{const d=document.createElement('div');d.classNam
 $('lbtn').innerHTML=LAYERS.map((l,i)=>`<button data-i="${i}">${l.name}</button>`).join('');
 const DIR=new THREE.Vector3(1,.78,1.25).normalize();
 const setT=(l,s,x,z,y)=>{l.scale.set(s,1,s);l.position.set(x,y,z)};
+const TY=1; // top view: layer i sits at y=i so the lower layer's tall parts never cut through the upper one
+function pose(z,p){const{cx,cz}=z.f,sl=lerp(1,1/z.k,p),su=lerp(z.k,1,p);
+  setT(layers[z.lo],sl,cx*(1-p)-sl*cx,cz*(1-p)-sl*cz,z.lo*TY);setT(layers[z.hi],su,cx*(1-p),cz*(1-p),z.hi*TY)}
 // free screen area between the info card and the dock, in stage pixels
 function region(){const w=stage.clientWidth,h=stage.clientHeight;if(w<=900)return{L:8,R:w-8,T:8,B:h-8,w,h};
   const sr=stage.getBoundingClientRect(),cr=document.querySelector('.card').getBoundingClientRect(),dr=document.querySelector('.dock').getBoundingClientRect();
   return{L:parseFloat(getComputedStyle(document.querySelector('.head')).paddingLeft),R:cr.left-sr.left-28,T:12,B:dr.top-sr.top-14,w,h}}
 function offset(){const g=region();cam.setViewOffset(g.w,g.h,g.w/2-(g.L+g.R)/2,g.h/2-(g.T+g.B)/2,g.w,g.h)}
 function flyTo(tgt,pos,dur=1200){fly={t0:performance.now(),dur:reduce?1:dur,p0:cam.position.clone(),q0:ctl.target.clone(),p1:pos,q1:tgt}}
-function fitTop(){const g=region(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),f=baseFp[Math.max(0,focus)];
+function fitTop(dur=900){const g=region(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),f=baseFp[Math.max(0,focus)];
   const H=Math.max(f.D*1.05*g.h/((g.B-g.T)*2*t),f.W*1.05*g.w/((g.R-g.L)*2*t*cam.aspect))+.3;
-  flyTo(new THREE.Vector3(0,0,0),new THREE.Vector3(0,H,H*.02),900)}
+  const y=Math.max(0,focus)*TY;flyTo(new THREE.Vector3(0,y,0),new THREE.Vector3(0,y+H,H*.02),dur)}
 function marks(i){
   [...$('lbtn').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
   tagEls.forEach((t,j)=>t.classList.toggle('on',j==i));showCard(i);
@@ -428,8 +422,8 @@ function step(){
   if(zoom||!queue.length)return;
   const b=queue.shift(),a=focus,inn=b>a,lo=inn?a:b,hi=inn?b:a,f=hotFp[lo],k=Math.min(f.w/baseFp[hi].W,f.d/baseFp[hi].D);
   layers[lo].visible=layers[hi].visible=true;
-  zoom={t0:performance.now(),dur:reduce?1:1100,lo,hi,f,k,inn};
-  focus=b;marks(b);
+  zoom={t0:performance.now(),dur:reduce?1:1100,lo,hi,f,k,inn};pose(zoom,inn?0:1);
+  focus=b;marks(b);fitTop(1100);
 }
 function goTop(i){stopIfUser();if(i===focus&&!zoom&&!queue.length){fitTop();return}
   const from=queue.length?queue[queue.length-1]:focus;for(let s=from;s!==i;s+=Math.sign(i-s))queue.push(s+Math.sign(i-s));fitTop();step()}
@@ -444,7 +438,7 @@ const go=i=>mode=='top'?goTop(i):go3d(i);
 function setMode(m){stopTour();mode=m;queue=[];zoom=null;
   $('mTop').setAttribute('aria-pressed',m=='top');$('m3d').setAttribute('aria-pressed',m=='3d');$('gapL').hidden=m!='3d';
   ctl.enableRotate=m=='3d';
-  layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setT(l,1,0,0,m=='3d'?i*gap:0)});
+  layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setT(l,1,0,0,i*(m=='3d'?gap:TY))});
   if(m=='top'){focus=Math.max(0,focus);marks(focus);offset();fitTop()}else go3d(-1);
 }
 $('mTop').onclick=()=>setMode('top');$('m3d').onclick=()=>setMode('3d');
@@ -463,7 +457,7 @@ const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let hov=null,down=null;
 function pick(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
   const hit=ray.intersectObjects(layers.filter(l=>l.visible),true).find(h=>h.object.userData.name);return hit&&hit.object}
 function layerOf(o){while(o&&o.userData.i===undefined)o=o.parent;return o?o.userData.i:-1}
-function setHov(o){if(hov===o)return;if(hov&&hov.material.emissive)hov.material.emissive.setHex(0);hov=o;if(o&&o.material.emissive)o.material.emissive.setHex(0x22330c)}
+function setHov(o){if(bases.includes(o))o=null;if(hov===o)return;if(hov&&hov.material.emissive)hov.material.emissive.setHex(0);hov=o;if(o&&o.material.emissive)o.material.emissive.setHex(0x22330c)}
 renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons||zoom){tip.style.display='none';return}
   const o=pick(e);setHov(o);if(!o){tip.style.display='none';renderer.domElement.style.cursor='';return}
   renderer.domElement.style.cursor=hots.includes(o)?'zoom-in':'default';tip.innerHTML='';const b=document.createElement('b');b.textContent=o.userData.name;tip.append(b,o.userData.info||'');
@@ -483,15 +477,12 @@ const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,v=new THREE.Vector3(),lerp=(a,b,t)=>a
 function loop(){
   if(!running)return;const now=performance.now();
   if(mode=='3d')layers.forEach((l,i)=>{const ty=i*gap+(focus>=0&&i>focus?40:0);l.position.y+=(ty-l.position.y)*(reduce?1:.09)});
-  if(zoom){const z=zoom,t=ease(Math.min(1,(now-z.t0)/z.dur)),p=z.inn?t:1-t,{cx,cz}=z.f;
+  if(zoom){const z=zoom,t=ease(Math.min(1,(now-z.t0)/z.dur)),p=z.inn?t:1-t;
     // p=0: lower layer fills view; p=1: upper layer fills view (lower blown up around its hot block)
-    const sl=lerp(1,1/z.k,p);setT(layers[z.lo],sl,cx*(1-p)-sl*cx,cz*(1-p)-sl*cz,0);
-    const su=lerp(z.k,1,p);setT(layers[z.hi],su,cx*(1-p),cz*(1-p),.35*(1-p)+.01);
-    if(t>=1){layers[z.inn?z.lo:z.hi].visible=false;setT(layers[z.lo],1,0,0,0);setT(layers[z.hi],1,0,0,0);zoom=null;step()}}
+    pose(z,p);
+    if(t>=1){layers[z.inn?z.lo:z.hi].visible=false;setT(layers[z.lo],1,0,0,z.lo*TY);setT(layers[z.hi],1,0,0,z.hi*TY);zoom=null;step()}}
   if(fly){const k=ease(Math.min(1,(now-fly.t0)/fly.dur));cam.position.lerpVectors(fly.p0,fly.p1,k);ctl.target.lerpVectors(fly.q0,fly.q1,k);if(k>=1)fly=null}
-  key.target.position.copy(ctl.target);key.position.copy(ctl.target).add(v.set(7,30,11));
-  edge.opacity=ringMat.opacity=.7+.3*Math.sin(now/350);
-  ctl.update();updBeams();
+    ctl.update();updBeams();
   const w=stage.clientWidth,h=stage.clientHeight;
   layers.forEach((l,i)=>{const t=tagEls[i];if(mode!='3d'){t.style.display='none';return}
     v.set(-4.2,l.position.y+.3,3.9).project(cam);const off=v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1;
