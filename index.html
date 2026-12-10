@@ -71,6 +71,26 @@ tr.sel td{background:var(--bg2);color:var(--g)}
 .fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .note{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin:22px 0 0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:20px;margin-top:8px}
+.box{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.box h3{margin-bottom:.2em}.box>p{font-size:16px;line-height:1.6;margin:.2em 0 12px}
+.race{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.race b{display:block;font-size:14px;margin-bottom:6px}
+.tiles{display:grid;grid-template-columns:repeat(16,1fr);gap:2px}
+.tiles i{aspect-ratio:1;border-radius:2px;background:#222}.tiles i.on{background:var(--g)}
+.tiles.tc i.on{background:#3466ad}
+.clk{font-size:14px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+.fmt{width:100%;border-collapse:collapse;font-size:14px}.fmt td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.bits{display:flex;flex-wrap:wrap;gap:2px;max-width:330px}.bits i{width:9px;height:16px;border-radius:2px;font-style:normal}
+.bits .s{background:#9aa0a6}.bits .e{background:#3466ad}.bits .m{background:var(--g)}
+.err{white-space:nowrap}
+input[type=number]{font:inherit;font-size:16px;min-height:44px;width:150px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#050505;color:var(--ink)}
+.wgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:12px 0}
+.wgrid span{border-radius:6px;padding:8px 0;text-align:center;font-size:13px;background:#1c2a12;font-variant-numeric:tabular-nums;transition:opacity .25s,background .25s}
+.wgrid span.z{background:#1a1a1a;color:#555;text-decoration:line-through}
+.wgrid span:nth-child(4n+1){margin-left:6px}.wgrid span:nth-child(8n+1){margin-left:0}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 32px;margin:8px 0 0}
+.gloss div{padding:10px 0;border-bottom:1px solid var(--line)}.gloss dt{font-weight:700;color:var(--g)}.gloss dd{margin:2px 0 0;color:#d0d0d0;font-size:15px;line-height:1.55}
 footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mute);font-size:13px}
 @media(max-width:900px){
  .calc{grid-template-columns:minmax(0,1fr)}
@@ -82,7 +102,7 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
 </style>
 </head>
 <body>
-<nav class="scroll"><a href="#explode">Model</a><a href="#compute">Compute</a><a href="#roofline">Roofline &amp; LLMs</a><a href="#verify">Check on your Thor</a><a href="#sources">Sources</a></nav>
+<nav class="scroll"><a href="#explode">Model</a><a href="#ideas">Key ideas</a><a href="#compute">Compute</a><a href="#roofline">Roofline &amp; LLMs</a><a href="#verify">Check on your Thor</a><a href="#sources">Sources</a></nav>
 
 <section class="hero" id="explode">
   <div class="head">
@@ -108,6 +128,42 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
     </div>
   </div>
 </section>
+
+<section class="band" id="ideas"><div class="wrap">
+<h2>Key ideas, hands-on</h2>
+<p>Three small experiments for the ideas behind every number on this page.</p>
+<div class="ideas">
+ <div class="box">
+  <h3>CUDA cores vs a Tensor Core</h3>
+  <p>Multiplying two N × N matrices takes N³ FMAs. One sub-partition's 32 CUDA cores do 32 FMAs per clock; its Tensor Core does 1,024 FP16 FMAs per clock. Each square is one tile of the result.</p>
+  <div class="ctrl"><label>Matrix size <select id="rN"><option>64</option><option selected>256</option><option>1024</option></select></label><button id="rGo">▶ Run</button></div>
+  <div class="race">
+   <div><b>32 CUDA cores</b><div class="tiles" id="rA"></div><div class="clk" id="rAc"></div></div>
+   <div><b>1 Tensor Core (FP16)</b><div class="tiles tc" id="rB"></div><div class="clk" id="rBc"></div></div>
+  </div>
+ </div>
+ <div class="box">
+  <h3>Number formats: fewer bits, faster, less precise</h3>
+  <p>A floating-point number is stored as sign, exponent (range) and mantissa (precision) bits. Type a number to see how each format stores it. Halving the bits doubles Tensor Core FMAs per clock.</p>
+  <div class="ctrl"><label>Value <input type="number" id="fx" value="3.14159" step="any"></label><span class="mute"><span style="color:#9aa0a6">■</span> sign <span style="color:#3466ad">■</span> exponent <span style="color:var(--g)">■</span> mantissa</span></div>
+  <div class="scroll"><table class="fmt"><tbody id="fT"></tbody></table></div>
+ </div>
+ <div class="box">
+  <h3>2:4 sparsity</h3>
+  <p>In every group of 4 weights, 2:4 sparsity keeps the 2 largest and sets the other 2 to zero. The Tensor Core skips the zeros, so it does the same work in half the time: that is the "sparse" column in the table below.</p>
+  <div class="wgrid" id="wG"></div>
+  <div class="ctrl"><button id="wP" aria-pressed="false">Apply 2:4 pruning</button><button id="wR">New weights</button><span class="clk" id="wS"></span></div>
+ </div>
+ <div class="box">
+  <h3>SIMT: one instruction, 32 threads</h3>
+  <p>A warp is 32 threads that run the same instruction together. If an if/else splits them, the warp runs both paths one after the other, with half the lanes idle each time. Click lanes to send them down the else branch.</p>
+  <div class="wgrid" id="sG" style="grid-template-columns:repeat(16,minmax(0,1fr))"></div>
+  <div class="clk" id="sS"></div>
+ </div>
+</div>
+<h3 style="margin-top:36px">Glossary</h3>
+<dl class="gloss" id="gl"></dl>
+</div></section>
 
 <section class="band" id="compute"><div class="wrap">
 <h2>How fast is it? 2,070 TFLOPS is the best case</h2>
@@ -238,6 +294,50 @@ const ro=new ResizeObserver(roof);ro.observe(s);
 }
 </script>
 
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// race
+const tiles=el=>{el.innerHTML='<i></i>'.repeat(256);return [...el.children]};
+const A=tiles($('rA')),B=tiles($('rB'));let raf=0;
+const fmt=n=>n.toLocaleString('en');
+function show(fa,fb,N){const f=N**3,ca=f/32,cb=f/1024;
+  A.forEach((t,i)=>t.classList.toggle('on',i<Math.round(fa*256)));B.forEach((t,i)=>t.classList.toggle('on',i<Math.round(fb*256)));
+  $('rAc').textContent=`${fmt(Math.round(ca*fa))} / ${fmt(ca)} clocks`;$('rBc').textContent=`${fmt(Math.round(cb*fb))} / ${fmt(cb)} clocks · 32× fewer`}
+function run(){cancelAnimationFrame(raf);const N=+$('rN').value,T=reduce?1:6000,t0=performance.now();
+  const tick=now=>{const fa=Math.min(1,(now-t0)/T),fb=Math.min(1,fa*32);show(fa,fb,N);if(fa<1)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+$('rGo').onclick=run;$('rN').onchange=()=>show(0,0,+$('rN').value);show(0,0,256);
+// number formats: E exponent bits, M mantissa bits, max finite value
+const F=[['FP32',8,23,3.4028e38,'CUDA cores'],['BF16',8,7,3.39e38,'1×'],['FP16',5,10,65504,'1×'],['FP8 E4M3',4,3,448,'2×'],['FP4 E2M1',2,1,6,'4×']];
+function q(x,E,M,max){const bias=2**(E-1)-1,emin=1-bias,a=Math.abs(x);if(!a)return{v:0,bits:'0'+'0'.repeat(E+M)};
+  let e=Math.max(Math.floor(Math.log2(a)),emin),v=Math.min(max,Math.round(a/2**(e-M))*2**(e-M));
+  let ef,mf;if(!v){ef=0;mf=0}else{const e2=Math.floor(Math.log2(v));if(e2<emin){ef=0;mf=Math.round(v/2**(emin-M))}else{ef=e2+bias;mf=Math.round((v/2**e2-1)*2**M)}}
+  return{v:Math.sign(x)*v,bits:(x<0?'1':'0')+ef.toString(2).padStart(E,'0')+mf.toString(2).padStart(M,'0')}}
+function fmts(){const x=parseFloat($('fx').value);if(!isFinite(x)){$('fT').innerHTML='<tr><td>Enter a number</td></tr>';return}
+  $('fT').innerHTML=F.map(([n,E,M,max,sp])=>{const r=q(x,E,M,max),err=x?Math.abs(r.v-x)/Math.abs(x)*100:0;
+    const b=[...r.bits].map((c,i)=>`<i class="${i?i<=E?'e':'m':'s'}" title="${c}"></i>`).join('');
+    return `<tr><td><b>${n}</b><br><span class="mute">${1+E+M} bits · ${sp}</span></td><td><div class="bits">${b}</div></td><td style="text-align:right">${Number(r.v.toPrecision(8))}<br><span class="mute err">error ${err<1e-4?'<0.0001':err.toPrecision(2)}%</span></td></tr>`}).join('')}
+$('fx').addEventListener('input',fmts);fmts();
+// 2:4 sparsity
+let W=[],pruned=false;
+function wnew(){W=Array.from({length:32},()=>Math.round((Math.random()*2-1)*90)/100);draw()}
+function draw(){const keep=W.map(()=>true);if(pruned)for(let g=0;g<32;g+=4){[0,1,2,3].sort((a,b)=>Math.abs(W[g+a])-Math.abs(W[g+b])).slice(0,2).forEach(k=>keep[g+k]=false)}
+  $('wG').innerHTML=W.map((w,i)=>`<span class="${keep[i]?'':'z'}">${w.toFixed(2)}</span>`).join('');
+  $('wP').setAttribute('aria-pressed',pruned);$('wS').textContent=pruned?'16 of 32 FMAs skipped → 2× speed':'32 FMAs per row of inputs'}
+$('wP').onclick=()=>{pruned=!pruned;draw()};$('wR').onclick=wnew;wnew();
+// SIMT divergence
+const lanes=Array(32).fill(false);
+function sdraw(){$('sG').innerHTML=lanes.map((e,i)=>`<span role="button" tabindex="0" data-i="${i}" style="cursor:pointer;${e?'background:#3466ad':''}">${i}</span>`).join('');
+  const n=lanes.filter(Boolean).length,passes=n&&n<32?2:1;
+  $('sS').textContent=`if: ${32-n} lanes · else: ${n} lanes → ${passes} pass${passes>1?'es':''}, ${passes>1?'throughput halved':'full speed'}`}
+const flip=e=>{const t=e.target.closest('[data-i]');if(t){lanes[t.dataset.i]=!lanes[t.dataset.i];sdraw()}};
+$('sG').onclick=flip;$('sG').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip(e)}};sdraw();
+// glossary
+const G=[['SoC','System on a chip: CPU, GPU and other processors on one piece of silicon.'],['CUDA core','A lane that does one FP32 or INT32 operation per clock. Thor has 2,560.'],['Tensor Core','A unit that multiplies small matrices in one step. AI math runs here.'],['SM','Streaming Multiprocessor: the GPU building block that runs thread blocks. Thor has 20.'],['TPC','Texture Processing Cluster: a pair of SMs, the unit MIG slices along.'],['Sub-partition','One quarter of an SM: a warp scheduler, 32 CUDA cores and 1 Tensor Core.'],['Thread / warp / block','A thread is one copy of your code; 32 threads form a warp; warps group into a thread block that stays on one SM.'],['SIMT','Single instruction, multiple threads: one instruction drives all 32 threads of a warp.'],['Register file','The fastest storage, private to each thread.'],['Shared memory / L1','Fast on-SM memory that threads of one block share.'],['L2 cache','Memory shared by all SMs that keeps recently used data close.'],['LPDDR5X / bandwidth','The main memory; bandwidth is how many bytes per second reach the chip (273 GB/s).'],['FMA','Fused multiply-add: a × b + c in one step, counted as 2 FLOP.'],['FLOP / TFLOPS','A floating-point operation; TFLOPS is trillions of them per second.'],['FP32 / FP16 / BF16 / FP8 / FP4','Floating-point formats with 32 to 4 bits. Fewer bits: faster, less precise.'],['2:4 sparsity','Two of every four weights are zero, so the Tensor Core skips them for 2× speed.'],['Arithmetic intensity','FLOP done per byte read from memory.'],['Ridge point','The intensity where a program stops waiting on memory and becomes limited by compute.'],['Memory-bound','Limited by how fast data arrives, not by math. LLM decode at batch 1 is memory-bound.'],['Batch','Several requests processed together, reusing each weight read.'],['MIG','Multi-Instance GPU: splitting one GPU into isolated smaller GPUs.'],['Clock (GHz)','How many steps per second the GPU takes: 1.575 GHz is 1.575 billion.']];
+$('gl').innerHTML=G.map(([t,d])=>`<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
+}
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -314,7 +414,7 @@ function block(g,{w,h,d,x=0,z=0,y=0,mat,name,info,label,bg,ink,hot,r}){
   return m;
 }
 function scatter(g,n,mat,size,y,ok){
-  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(...size),mat,n),o=new THREE.Object3D();let i=0;
+  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(...size),mat.clone(),n),o=new THREE.Object3D();let i=0;
   while(i<n){const x=(Math.random()-.5)*9.4,z=(Math.random()-.5)*8;if(!ok(x,z))continue;o.position.set(x,y+size[1]/2,z);o.rotation.y=Math.random()<.5?0:Math.PI/2;o.updateMatrix();im.setMatrixAt(i++,o.matrix)}
   im.castShadow=true;im.raycast=()=>{};g.add(im);
 }
@@ -374,7 +474,7 @@ block(g,{w:3.4,h:.12,d:.9,x:1.85,z:2.4,y:.15,mat:MAT.sfu,name:'SFU',info:'Specia
 // footprint of each hot block and each base, in layer-local coordinates
 const box=new THREE.Box3(),hotFp=[],baseFp=[];
 layers.forEach((l,i)=>{box.setFromObject(bases[i]);baseFp[i]={W:box.max.x-box.min.x,D:box.max.z-box.min.z};
-  if(hots[i]){box.setFromObject(hots[i]);hotFp[i]={cx:(box.min.x+box.max.x)/2,cz:(box.min.z+box.max.z)/2,w:box.max.x-box.min.x,d:box.max.z-box.min.z}}});
+  if(hots[i]){box.setFromObject(hots[i]);hotFp[i]={cx:(box.min.x+box.max.x)/2,cz:(box.min.z+box.max.z)/2,w:box.max.x-box.min.x,d:box.max.z-box.min.z,top:box.max.y}}});
 
 // green beams for the exploded view
 const beams=hots.map((h,i)=>{if(!h)return null;
@@ -394,39 +494,55 @@ function updBeams(){beams.forEach(b=>{if(!b)return;
   lp.needsUpdate=fp.needsUpdate=true})}
 
 // state
-let mode='top',gap=4.2,focus=0,fly=null,zoom=null,queue=[],tour=null;
+let chained=false,mode='top',gap=4.2,focus=0,fly=null,zoom=null,queue=[],tour=null;
 const tagEls=layers.map((_,i)=>{const d=document.createElement('div');d.className='tagl';d.textContent=LAYERS[i].name;stage.appendChild(d);return d});
 $('lbtn').innerHTML=LAYERS.map((l,i)=>`<button data-i="${i}">${l.name}</button>`).join('');
 const DIR=new THREE.Vector3(1,.78,1.25).normalize();
 const setT=(l,s,x,z,y)=>{l.scale.set(s,1,s);l.position.set(x,y,z)};
-const TY=1; // top view: layer i sits at y=i so the lower layer's tall parts never cut through the upper one
-function pose(z,p){const{cx,cz}=z.f,sl=lerp(1,1/z.k,p),su=lerp(z.k,1,p);
-  setT(layers[z.lo],sl,cx*(1-p)-sl*cx,cz*(1-p)-sl*cz,z.lo*TY);setT(layers[z.hi],su,cx*(1-p),cz*(1-p),z.hi*TY)}
+const TY=1; // top view: layer i sits at y=i
+const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+function setOp(l,o){l.traverse(n=>{const mt=n.material;if(!mt)return;const u=mt.userData;if(u.o0===undefined){u.o0=mt.opacity;u.t0=mt.transparent}
+  const tr=u.t0||o<.999;if(mt.transparent!==tr){mt.transparent=tr;mt.needsUpdate=true}mt.opacity=u.o0*o})}
+// van Wijk & Nuij (2003) optimal pan+zoom path, as in d3.interpolateZoom; w = visible width
+function vanWijk([x0,z0,w0],[x1,z1,w1]){const r=Math.SQRT2,r2=2,r4=4,dx=x1-x0,dz=z1-z0,d2=dx*dx+dz*dz;
+  if(d2<1e-9){const S=Math.log(w1/w0)/r;return{S:Math.abs(S),at:t=>({u:t,w:w0*Math.exp(r*t*S)})}}
+  const d1=Math.sqrt(d2),b0=(w1*w1-w0*w0+r4*d2)/(2*w0*r2*d1),b1=(w1*w1-w0*w0-r4*d2)/(2*w1*r2*d1),
+    r0=Math.log(Math.sqrt(b0*b0+1)-b0),r1=Math.log(Math.sqrt(b1*b1+1)-b1),S=(r1-r0)/r,c0=Math.cosh(r0);
+  return{S,at:t=>{const q=r*t*S+r0;return{u:w0/(r2*d1)*(c0*Math.tanh(q)-Math.sinh(r0)),w:w0*c0/Math.cosh(q)}}}}
+function camAt(x,y,z,H){ctl.target.set(x,y,z);cam.position.set(x,y+H,z+H*.02)}
 // free screen area between the info card and the dock, in stage pixels
 function region(){const w=stage.clientWidth,h=stage.clientHeight;if(w<=900)return{L:8,R:w-8,T:8,B:h-8,w,h};
   const sr=stage.getBoundingClientRect(),cr=document.querySelector('.card').getBoundingClientRect(),dr=document.querySelector('.dock').getBoundingClientRect();
   return{L:parseFloat(getComputedStyle(document.querySelector('.head')).paddingLeft),R:cr.left-sr.left-28,T:12,B:dr.top-sr.top-14,w,h}}
 function offset(){const g=region();cam.setViewOffset(g.w,g.h,g.w/2-(g.L+g.R)/2,g.h/2-(g.T+g.B)/2,g.w,g.h)}
 function flyTo(tgt,pos,dur=1200){fly={t0:performance.now(),dur:reduce?1:dur,p0:cam.position.clone(),q0:ctl.target.clone(),p1:pos,q1:tgt}}
-function fitTop(dur=900){const g=region(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),f=baseFp[Math.max(0,focus)];
-  const H=Math.max(f.D*1.05*g.h/((g.B-g.T)*2*t),f.W*1.05*g.w/((g.R-g.L)*2*t*cam.aspect))+.3;
-  const y=Math.max(0,focus)*TY;flyTo(new THREE.Vector3(0,y,0),new THREE.Vector3(0,y+H,H*.02),dur)}
+function hFit(f){const g=region(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
+  return Math.max(f.D*1.05*g.h/((g.B-g.T)*2*t),f.W*1.05*g.w/((g.R-g.L)*2*t*cam.aspect))+.3}
+function fitTop(dur=900){const i=Math.max(0,focus),H=hFit(baseFp[i]),y=i*TY;flyTo(new THREE.Vector3(0,y,0),new THREE.Vector3(0,y+H,H*.02),dur)}
 function marks(i){
   [...$('lbtn').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
   tagEls.forEach((t,j)=>t.classList.toggle('on',j==i));showCard(i);
 }
 function stopTour(){if(tour){clearTimeout(tour);tour=null;$('tour').setAttribute('aria-pressed',false)}}
 
-// top view: zoom continuously from layer a into a±1
+// top view: the camera dollies into the green-framed block while the next layer fades in on top of it
 function step(){
-  if(zoom||!queue.length)return;
+  if(zoom||!queue.length)return;fly=null;
   const b=queue.shift(),a=focus,inn=b>a,lo=inn?a:b,hi=inn?b:a,f=hotFp[lo],k=Math.min(f.w/baseFp[hi].W,f.d/baseFp[hi].D);
-  layers[lo].visible=layers[hi].visible=true;
-  zoom={t0:performance.now(),dur:reduce?1:1100,lo,hi,f,k,inn};pose(zoom,inn?0:1);
-  focus=b;marks(b);fitTop(1100);
+  const Hhi=hFit(baseFp[hi]),yU=lo*TY+f.top+.01,ct=ctl.target.clone(),H0=cam.position.y-ct.y;
+  layers[lo].visible=layers[hi].visible=true;layers[hi].scale.setScalar(k);layers[hi].position.set(f.cx,yU,f.cz);
+  let start,end;
+  if(inn){start={t:ct,H:H0};end={t:new THREE.Vector3(f.cx,yU,f.cz),H:k*Hhi};setOp(layers[hi],0)}
+  else{start={t:new THREE.Vector3(f.cx+ct.x*k,yU+(ct.y-hi*TY)*k,f.cz+ct.z*k),H:H0*k};end={t:new THREE.Vector3(0,lo*TY,0),H:hFit(baseFp[lo])};
+    camAt(start.t.x,start.t.y,start.t.z,start.H);setOp(layers[lo],0)}
+  const W=2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),path=vanWijk([start.t.x,start.t.z,start.H*W],[end.t.x,end.t.z,end.H*W]);
+  const first=!chained;chained=queue.length>0;const last=!chained;
+  const e=first&&last?ease:first?(t=>t*t):last?(t=>1-(1-t)**2):(t=>t); // only the first step speeds up, only the last slows down
+  zoom={t0:performance.now(),dur:reduce?1:Math.min(1300,Math.max(700,path.S*900)),lo,hi,inn,start,end,Hhi,path,W,e};
+  ctl.enabled=false;focus=b;marks(b);
 }
 function goTop(i){stopIfUser();if(i===focus&&!zoom&&!queue.length){fitTop();return}
-  const from=queue.length?queue[queue.length-1]:focus;for(let s=from;s!==i;s+=Math.sign(i-s))queue.push(s+Math.sign(i-s));fitTop();step()}
+  const from=queue.length?queue[queue.length-1]:focus;for(let s=from;s!==i;s+=Math.sign(i-s))queue.push(s+Math.sign(i-s));step()}
 let userAct=true;function stopIfUser(){if(userAct)stopTour()}
 
 // exploded 3D view
@@ -435,10 +551,10 @@ function go3d(i){stopIfUser();focus=i;marks(i);offset();
   flyTo(tgt,tgt.clone().addScaledVector(DIR,(i<0?26+gap*3.4:16)*asp))}
 const go=i=>mode=='top'?goTop(i):go3d(i);
 
-function setMode(m){stopTour();mode=m;queue=[];zoom=null;
+function setMode(m){stopTour();mode=m;queue=[];zoom=null;chained=false;ctl.enabled=true;
   $('mTop').setAttribute('aria-pressed',m=='top');$('m3d').setAttribute('aria-pressed',m=='3d');$('gapL').hidden=m!='3d';
   ctl.enableRotate=m=='3d';
-  layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setT(l,1,0,0,i*(m=='3d'?gap:TY))});
+  layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setOp(l,1);setT(l,1,0,0,i*(m=='3d'?gap:TY))});
   if(m=='top'){focus=Math.max(0,focus);marks(focus);offset();fitTop()}else go3d(-1);
 }
 $('mTop').onclick=()=>setMode('top');$('m3d').onclick=()=>setMode('3d');
@@ -473,14 +589,19 @@ const ro3=new ResizeObserver(()=>{resize();if(mode=='top'&&!zoom&&!tour){fitTop(
 setMode('top');snap();
 
 let running=true;new IntersectionObserver(([en])=>{const was=running;running=en.isIntersecting;if(running&&!was)requestAnimationFrame(loop)}).observe(stage);
-const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,v=new THREE.Vector3(),lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,v=new THREE.Vector3(),tv=new THREE.Vector3(),lerp=(a,b,t)=>a+(b-a)*t;
 function loop(){
   if(!running)return;const now=performance.now();
   if(mode=='3d')layers.forEach((l,i)=>{const ty=i*gap+(focus>=0&&i>focus?40:0);l.position.y+=(ty-l.position.y)*(reduce?1:.09)});
-  if(zoom){const z=zoom,t=ease(Math.min(1,(now-z.t0)/z.dur)),p=z.inn?t:1-t;
-    // p=0: lower layer fills view; p=1: upper layer fills view (lower blown up around its hot block)
-    pose(z,p);
-    if(t>=1){layers[z.inn?z.lo:z.hi].visible=false;setT(layers[z.lo],1,0,0,z.lo*TY);setT(layers[z.hi],1,0,0,z.hi*TY);zoom=null;step()}}
+  if(zoom){const z=zoom,t=Math.min(1,(now-z.t0)/z.dur),e=z.e(t),{u,w}=z.path.at(e);
+    tv.lerpVectors(z.start.t,z.end.t,u);camAt(tv.x,tv.y,tv.z,w/z.W);
+    const p=z.inn?e:1-e; // 0 = lower layer framed, 1 = upper layer framed
+    // upper fades in mid-motion over the opaque hot block; lower fades only once it is mostly off screen
+    setOp(layers[z.hi],sstep(.3,.6,p));setOp(layers[z.lo],1-sstep(.75,1,p));
+    if(t>=1){const lo=layers[z.lo],hi=layers[z.hi];(z.inn?lo:hi).visible=false;setOp(lo,1);setOp(hi,1);
+      hi.scale.setScalar(1);hi.position.set(0,z.hi*TY,0);
+      if(z.inn)camAt(0,z.hi*TY,0,z.Hhi); // same image as the scaled pose, now at true size
+      zoom=null;step();if(!zoom){ctl.enabled=true;chained=false}}}
   if(fly){const k=ease(Math.min(1,(now-fly.t0)/fly.dur));cam.position.lerpVectors(fly.p0,fly.p1,k);ctl.target.lerpVectors(fly.q0,fly.q1,k);if(k>=1)fly=null}
     ctl.update();updBeams();
   const w=stage.clientWidth,h=stage.clientHeight;

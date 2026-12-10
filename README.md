@@ -13,3 +13,4 @@ xdg-open index.html
 ## 內容
 
 - [index.html](index.html)：整個網站（Three.js 3D 爆炸圖＋算力計算機＋roofline）
+- [docs/design.md](docs/design.md)：放大動畫與套件選擇的理由
