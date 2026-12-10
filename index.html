@@ -555,7 +555,7 @@ function setMode(m){stopTour();mode=m;queue=[];zoom=null;chained=false;ctl.enabl
   $('mTop').setAttribute('aria-pressed',m=='top');$('m3d').setAttribute('aria-pressed',m=='3d');$('gapL').hidden=m!='3d';
   ctl.enableRotate=m=='3d';
   layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setOp(l,1);setT(l,1,0,0,i*(m=='3d'?gap:TY))});
-  if(m=='top'){focus=Math.max(0,focus);marks(focus);offset();fitTop()}else go3d(-1);
+  if(m=='top'){focus=Math.max(0,focus);marks(focus);offset();fitTop()}else go3d(focus>0?focus:-1); // keep the layer being looked at; from the Module start show the whole stack
 }
 $('mTop').onclick=()=>setMode('top');$('m3d').onclick=()=>setMode('3d');
 $('lbtn').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
@@ -612,9 +612,12 @@ function loop(){
   if(fly){const k=ease(Math.min(1,(now-fly.t0)/fly.dur));cam.position.lerpVectors(fly.p0,fly.p1,k);ctl.target.lerpVectors(fly.q0,fly.q1,k);if(k>=1)fly=null}
     ctl.update();updBeams();
   const w=stage.clientWidth,h=stage.clientHeight;
-  layers.forEach((l,i)=>{const t=tagEls[i];if(mode!='3d'){t.style.display='none';return}
-    v.set(-4.2,l.position.y+.3,3.9).project(cam);const off=v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1;
-    t.style.display=off?'none':'';t.style.transform=`translate(${Math.max(4,(v.x+1)/2*w-60)}px,${(1-v.y)/2*h}px)`});
+  // from above the tags pile onto one spot: drop tags whose layer is hidden under a higher one or that overlap a tag already placed, focused layer first
+  const placed=[],covered=i=>{tv.set(-4.2,layers[i].position.y+.3,3.9);const d=tv.distanceTo(cam.position);ray.set(cam.position,tv.sub(cam.position).normalize());
+    const h=ray.intersectObjects(layers.filter(l=>l.visible),true)[0];return h&&h.distance<d-.05&&layerOf(h.object)>i};[...layers.keys()].sort((a,b)=>Math.abs(a-focus)-Math.abs(b-focus)).forEach(i=>{const t=tagEls[i];if(mode!='3d'){t.style.display='none';return}
+    v.set(-4.2,layers[i].position.y+.3,3.9).project(cam);const x=Math.max(4,(v.x+1)/2*w-60),y=(1-v.y)/2*h;
+    const off=v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1||covered(i)||placed.some(([a,b])=>Math.abs(a-x)<110&&Math.abs(b-y)<34);
+    t.style.display=off?'none':'';if(!off){placed.push([x,y]);t.style.transform=`translate(${x}px,${y}px)`}});
   renderer.render(scene,cam);requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
