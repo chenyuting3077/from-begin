@@ -573,7 +573,11 @@ const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let hov=null,down=null;
 function pick(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
   const hit=ray.intersectObjects(layers.filter(l=>l.visible),true).find(h=>h.object.userData.name);return hit&&hit.object}
 function layerOf(o){while(o&&o.userData.i===undefined)o=o.parent;return o?o.userData.i:-1}
-function setHov(o){if(bases.includes(o))o=null;if(hov===o)return;if(hov&&hov.material.emissive)hov.material.emissive.setHex(0);hov=o;if(o&&o.material.emissive)o.material.emissive.setHex(0x22330c)}
+// grow, green tint and dimmer reflections: from straight above a lift is invisible and the white metal SoC lid is mostly glare
+const hovC=new THREE.Color(0x2e5c00);
+function setHov(o){if(bases.includes(o))o=null;if(hov===o)return;
+  if(hov){hov.scale.set(1,1,1);hov.material.color.copy(hov.userData.c0);hov.material.envMapIntensity=1;hov.material.emissive?.setHex(0)}hov=o;
+  if(o){o.scale.set(1.05,1,1.05);o.userData.c0=o.material.color.clone();o.material.color.lerp(hovC,.5);o.material.envMapIntensity=.5;o.material.emissive?.setHex(0x142600)}}
 renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons||zoom){tip.style.display='none';return}
   const o=pick(e);setHov(o);if(!o){tip.style.display='none';renderer.domElement.style.cursor='';return}
   renderer.domElement.style.cursor=hots.includes(o)?'zoom-in':'default';tip.innerHTML='';const b=document.createElement('b');b.textContent=o.userData.name;tip.append(b,o.userData.info||'');
