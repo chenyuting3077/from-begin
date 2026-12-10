@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jetson Thor GPU 爆炸圖</title>
+<meta name="claude:search" content="Jetson Thor GPU 的互動式爆炸圖教學頁：從模組、SoC、GPU、SM 一路拆到 SM 子分區，點每一層看核心數量與用途。附算力計算機（各精度 TFLOPS 怎麼算出來）與 roofline 圖，可調模型大小與 batch 估算 LLM token/s。GPU architecture explainer, exploded view, TFLOPS calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 精準、工程師對工程師，數字都附算式
+   IDEA: 晶片的技術手冊爆炸圖，每層一張剖面板
+   PICTURE: CSS 3D 疊起的五層剖面，可拉開、旋轉、點選
+   COLOUR and TYPE: 白底黑字、訊號紅 #e4002b 標示「展開到下一層」的那塊；Archivo + Noto Sans TC
+   LAYOUT: 左邊大數字欄、粗頂線，爆炸圖與說明面板並排，手機改上下 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#d8d8d8,#2c2c2c);--red:#e4002b;--tile:light-dark(#f2f2f2,#1b1b1b);--tile2:light-dark(#e2e2e2,#262626)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Archivo","Noto Sans TC","PingFang TC",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);border-top:6px solid var(--ink)}
+.wrap{max-width:1240px;margin:auto}
+h1,h2{font-weight:800;font-stretch:112%;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:20px;margin:0 0 .3em}
+p{max-width:68ch}.mute{color:var(--mute);font-size:14px}
+a{color:inherit}
+nav.scroll{display:flex;gap:18px;flex-wrap:nowrap;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px;white-space:nowrap}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere;font-size:14px}
+pre{background:var(--tile);padding:14px;border-radius:4px}
+html{scroll-padding-top:72px}
+/* exploded view */
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:start}
+.stage{position:relative;height:clamp(440px,62vw,640px);perspective:1600px;touch-action:none;cursor:grab;overflow:hidden;user-select:none}
+.stack{position:absolute;left:50%;top:52%;width:0;height:0;transform-style:preserve-3d}
+.layer{position:absolute;width:300px;height:300px;left:-150px;top:-150px;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.plate{position:absolute;inset:0;background:var(--bg);border:2px solid var(--ink);padding:10px;display:grid;gap:5px;box-shadow:0 30px 40px -20px rgba(0,0,0,.35);cursor:pointer}
+.layer.on .plate{border-color:var(--red);box-shadow:0 0 0 3px var(--red),0 30px 40px -20px rgba(0,0,0,.4)}
+.tag{position:absolute;left:-12px;top:-30px;font-weight:800;font-size:15px;white-space:nowrap;background:var(--bg);padding:0 6px}
+.b{background:var(--tile2);font-size:11px;line-height:1.15;display:grid;place-items:center;text-align:center;padding:2px;overflow:hidden}
+.b.hot{background:var(--red);color:#fff;font-weight:700}
+.b.lite{background:var(--tile)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}
+.ctrl label{display:flex;gap:8px;align-items:center;font-size:15px}
+input[type=range]{width:180px;accent-color:var(--red);height:44px}
+select,button{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.layers{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.panel .big{font-size:clamp(40px,6vw,64px);font-weight:800;font-stretch:112%;line-height:1;color:var(--red)}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:14px 0;font-size:15px}
+.facts dt{font-weight:700;white-space:nowrap}.facts dd{margin:0}
+/* calculator */
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,3vw,48px)}
+.result{font-size:clamp(48px,8vw,96px);font-weight:800;font-stretch:112%;line-height:1;white-space:nowrap}
+.result small{font-size:.3em;color:var(--mute)}
+.formula{font-size:15px;background:var(--tile);padding:12px;border-left:6px solid var(--red);overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:3px solid var(--ink)}
+tr.sel td{background:var(--tile)}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{border:2px solid var(--ink);padding:16px 18px;margin:18px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+@media(max-width:900px){.hero,.calc{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stack{transform:scale(.72)}input[type=range]{width:140px}}
+@media(prefers-reduced-motion:reduce){.layer{transition:none}}
+</style>
+</head>
+<body>
+<nav class="scroll"><a href="#explode">爆炸圖</a><a href="#compute">算力怎麼算</a><a href="#roofline">Roofline 與 LLM</a><a href="#verify">在自己的 Thor 上驗證</a><a href="#sources">出處</a></nav>
+
+<section class="band" id="explode" style="border-top:0"><div class="wrap">
+<h1>Jetson AGX Thor：把 2560 個 CUDA 核心一層層拆開</h1>
+<p class="mute">拖曳旋轉、拉桿調間距、點一層看說明。紅色那一塊就是展開成上一層的部分。</p>
+<div class="hero">
+  <div>
+    <div class="ctrl">
+      <label>層距 <input type="range" id="gap" min="20" max="130" value="95"></label>
+      <button id="reset">重設視角</button>
+    </div>
+    <div class="stage" id="stage" aria-label="Jetson Thor 五層爆炸圖"><div class="stack" id="stack"></div></div>
+  </div>
+  <div class="panel" aria-live="polite">
+    <div class="layers" id="lbtn" role="tablist"></div>
+    <div class="big" id="pBig"></div>
+    <h2 id="pTitle" style="margin-top:.3em"></h2>
+    <p id="pText"></p>
+    <dl class="facts" id="pFacts"></dl>
+  </div>
+</div>
+</div></section>
+
+<section class="band" id="compute"><div class="wrap">
+<h2>算力怎麼算：2070 TFLOPS 是 FP4＋稀疏</h2>
+<p>官方的 2070 TFLOPS 是最有利的條件（FP4、2:4 結構化稀疏、最高時脈）。換成一般 LLM 推論常用的 FP16／BF16 dense，大約是 258 TFLOPS，是頭條數字的 1/8。下面調參數就能看到每個因子乘出來的結果。</p>
+<div class="calc">
+  <div>
+    <div class="ctrl">
+      <label>模組 <select id="mod"><option value="t5">T5000（AGX Thor）</option><option value="t4">T4000</option></select></label>
+      <label>精度 <select id="prec"></select></label>
+    </div>
+    <div class="ctrl">
+      <button id="sp" aria-pressed="false">2:4 稀疏</button>
+      <label>GPU 時脈 <input type="range" id="clk" min="300" max="1575" step="5"> <span id="clkv"></span></label>
+    </div>
+    <div class="result" id="res"></div>
+    <p class="formula" id="form"></p>
+    <p class="mute">時脈拉桿模擬低功耗模式（nvpmodel 會壓 GPU 時脈）。算力跟時脈成正比，實際跑得到的通常只有峰值的五到七成。</p>
+  </div>
+  <div class="scroll">
+    <table id="tbl"><thead><tr><th>精度</th><th>每 Tensor Core 每 clock FMA</th><th>Dense TFLOPS</th><th>稀疏 TFLOPS</th></tr></thead><tbody></tbody></table>
+    <p class="mute">FP4／FP8／FP16 對得上 NVIDIA 公布的 2070／1035／517 TFLOPS（稀疏）。TF32 與 FP32 是用 Blackwell 的一般比例推算的，NVIDIA 沒公布 Thor 的數字，算是推測。</p>
+  </div>
+</div>
+<div class="note">
+<h3>96 個 Tensor Core 還是 80 個？</h3>
+<p>行銷頁寫「96 fifth-gen Tensor Cores」，但 CUDA 查到的是 20 個 SM。Blackwell 每個 SM 有 4 個 Tensor Core（每個子分區一個），算起來是 80 個。拿 80 個、1.575 GHz、每個每 clock 做 2048 次 FP8 FMA 去算，剛好得到 516 TFLOPS，跟官方的 FP8 dense 517 TFLOPS 一致。datasheet v1.4 也把 Tensor Core 數量拿掉了。這頁以 80 個計算。</p>
+</div>
+</div></section>
+
+<section class="band" id="roofline"><div class="wrap">
+<h2>Roofline：LLM decode 卡的是記憶體頻寬，不是算力</h2>
+<p>Thor 的 LPDDR5X 頻寬是 273 GB/s。每讀 1 byte 要配上將近 1900 次 FP8 運算（脊點），Tensor Core 才會吃滿。LLM 在 batch=1 decode 時，每個參數只讀一次、做 2 次運算，遠在脊點左邊，所以 token/s 幾乎就等於「頻寬 ÷ 模型大小」。</p>
+<div class="ctrl">
+  <label>模型參數 <input type="range" id="pm" min="1" max="120" value="8"> <span id="pmv"></span></label>
+  <label>權重精度 <select id="wq"><option value="2">FP16／BF16</option><option value="1" selected>FP8</option><option value="0.5">FP4</option></select></label>
+  <label>同時幾路（batch） <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
+</div>
+<div class="grid2">
+  <div class="fig" id="rfig"><svg id="rsvg" role="img" aria-label="Roofline 圖"></svg></div>
+  <div>
+    <div class="result" id="tok"></div>
+    <dl class="facts" id="rfacts"></dl>
+    <p class="mute">只算權重讀取，沒算 KV cache、attention 和 kernel 效率，所以是上限。實測通常是這裡的六到八成；長 context 時 KV cache 會讓它掉更多。</p>
+  </div>
+</div>
+</div></section>
+
+<section class="band" id="verify"><div class="wrap">
+<h2>在自己的 Thor 上驗證</h2>
+<p>這頁的 SM 數量、時脈、記憶體大小都能在機器上直接查。register file、shared memory 這些每個 SM 的數字，NVIDIA 沒有針對 Thor 公布，頁面上是用 Blackwell 一般架構的值，應該以 deviceQuery 查到的為準。</p>
+<pre><code>python3 -c "import torch;p=torch.cuda.get_device_properties(0);print(p.name,p.multi_processor_count,'SM',f'sm_{p.major}{p.minor}',p.total_memory//2**30,'GiB')"
+sudo nvpmodel -q            # 目前的功耗模式
+sudo jetson_clocks --show   # GPU 目前／最高時脈
+/usr/local/cuda/extras/demo_suite/deviceQuery   # regs/SM、shared mem/SM、L2 大小</code></pre>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+<h2>出處</h2>
+<ul>
+<li><a href="https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/">NVIDIA Jetson Thor 產品頁</a>（核心數、TPC、1.57 GHz、記憶體）</li>
+<li><a href="https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/">Introducing NVIDIA Jetson Thor（開發者部落格）</a>（各精度 TFLOPS 表）</li>
+<li><a href="https://forums.developer.nvidia.com/t/how-the-2070-tflops-of-jetson-agx-thor-t5000-is-calculated/342806">論壇：2070 TFLOPS 怎麼算的</a>（20 SM、516 TFLOPS 推算）</li>
+<li><a href="https://forums.developer.nvidia.com/t/clarification-on-cuda-core-and-tensor-core-counts-for-jetson-agx-thor/356355">論壇：CUDA Core 與 Tensor Core 數量釐清</a></li>
+</ul>
+<p class="mute">標「推測」的地方是用 Blackwell 一般架構推的，沒有 Thor 專屬的官方數字。</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const B=(t,cls='',style='')=>`<div class="b ${cls}" style="${style}">${t}</div>`;
+const L=[
+ {k:'mod',name:'模組',big:'T5000',title:'Jetson AGX Thor 模組',text:'一片模組上有 Thor SoC、128 GB LPDDR5X 統一記憶體和電源管理。CPU 和 GPU 共用同一塊記憶體，不用像獨立顯卡那樣透過 PCIe 搬資料，但頻寬也只有 273 GB/s，大約是 RTX 5090 的 1/7。',
+  facts:[['記憶體','128 GB LPDDR5X，256-bit'],['頻寬','273 GB/s（CPU、GPU 共用）'],['功耗','40–130 W 可調'],['T4000','1536 核、64 GB']],
+  grid:'grid-template:1fr 1fr 1fr/1fr 1fr 1fr',
+  html:B('LPDDR5X','lite')+B('LPDDR5X','lite')+B('LPDDR5X','lite')+B('LPDDR5X','lite')+B('Thor SoC','hot')+B('LPDDR5X','lite')+B('電源管理')+B('連接器')+B('電源管理')},
+ {k:'soc',name:'SoC',big:'14 核 CPU',title:'Thor SoC：CPU 叢集 + Blackwell GPU',text:'14 核 Arm Neoverse-V3AE CPU 負責 ROS、前後處理和控制迴圈；GPU 負責神經網路和大量平行運算。Thor 拿掉了 Orin 的 DLA（深度學習加速器），推論全部交給 GPU 的 Tensor Core。另外有 PVA（視覺加速器）和影音編解碼引擎分擔固定功能的工作。',
+  facts:[['CPU','14× Neoverse-V3AE'],['GPU','Blackwell，2560 CUDA 核心'],['記憶體控制器','256-bit LPDDR5X'],['其他','PVA、NVENC/NVDEC、ISP']],
+  grid:'grid-template:1fr 1fr 1fr/1fr 1fr 1fr',
+  html:B('CPU<br>14× V3AE','','grid-row:1/3')+B('Blackwell GPU<br>2560 核','hot','grid-row:1/3;grid-column:2/4')+B('記憶體控制器 256-bit','lite','grid-column:1/3')+B('PVA<br>編解碼','lite')},
+ {k:'gpu',name:'GPU',big:'20 SM',title:'GPU：10 個 TPC，20 個 SM',text:'TPC（Texture Processing Cluster，紋理處理叢集）是 2 個 SM 綁在一起的單位。MIG（把一顆 GPU 切成數個互相隔離的小 GPU）就是以 TPC 為單位切的，例如可以切一份給感知、一份給 LLM，互不搶資源。所有 SM 共用一塊 L2 cache，再接到 LPDDR5X。',
+  facts:[['TPC','10 個（T4000 為 6 個）'],['SM','20 個 = 10 TPC × 2'],['CUDA 核心','20 × 128 = 2560'],['最高時脈','1.575 GHz']],
+  grid:'grid-template:repeat(4,1fr) .6fr/repeat(5,1fr)',
+  html:Array.from({length:20},(_,i)=>B(`SM${i}<br><small>TPC${i>>1}</small>`,i==0?'hot':'',i%2?'':'box-shadow:inset -2px 0 0 var(--bg)')).join('')+B('L2 cache（所有 SM 共用）','lite','grid-column:1/6')},
+ {k:'sm',name:'SM',big:'128 核',title:'SM（Streaming Multiprocessor，串流多處理器）',text:'SM 是 GPU 真正執行程式的單位。一個 CUDA block 只會在一個 SM 上跑，同一個 block 的執行緒透過 shared memory 交換資料。SM 分成 4 個子分區，每個子分區每個 clock 可以發一道 warp（32 個執行緒）指令。Tensor Memory 是 Blackwell 新加給 Tensor Core 存累加結果的記憶體（推測 Thor 有，因為它和資料中心 Blackwell 屬於同一個指令集家族）。',
+  facts:[['子分區','4 個'],['CUDA 核心','4 × 32 = 128'],['Tensor Core','4 個（每個子分區 1 個）'],['Register file','64K × 32-bit = 256 KB'],['L1 / shared','約 228 KB 可配置（推測）'],['Tensor Memory','256 KB（推測）']],
+  grid:'grid-template:1fr 1fr .5fr .5fr/1fr 1fr',
+  html:B('子分區 0','hot')+B('子分區 1')+B('子分區 2')+B('子分區 3')+B('Tensor Memory','lite','grid-column:1/3')+B('L1 / Shared memory · Texture','lite','grid-column:1/3')},
+ {k:'sub',name:'子分區',big:'32 lanes',title:'SM 子分區：一個 warp scheduler 帶 32 條 lane',text:'warp scheduler 每個 clock 挑一個準備好的 warp，把同一道指令送給 32 條 lane 一起做（SIMT）。一般的 FP32 乘加走 CUDA 核心，每條 lane 每 clock 一次 FMA（乘加，算 2 個 FLOP）；矩陣乘法走 Tensor Core，一次吃下一整塊小矩陣，FP8 時每 clock 2048 次 FMA，是 32 條 lane 加起來的 64 倍。這就是為什麼模型一定要走 Tensor Core 才快。',
+  facts:[['Warp scheduler','1 個，每 clock 發 1 道指令'],['FP32/INT32 lanes','32 條'],['Tensor Core','1 個，第五代'],['Register file','16K × 32-bit = 64 KB'],['其他','LD/ST、SFU（sin、exp、rsqrt）']],
+  grid:'grid-template:.6fr 2fr 1fr .6fr/1fr 1fr',
+  html:B('Warp scheduler + dispatch','','grid-column:1/3')+`<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:2px">${Array.from({length:32},()=>'<div class="b hot" style="padding:0"></div>').join('')}</div>`+B('Tensor Core<br>第五代','hot')+B('Register file 64 KB','lite','grid-column:1/3')+B('LD/ST','lite')+B('SFU','lite')}
+];
+let act=2,rx=58,rz=-38,gap=95;
+const stack=$('stack');
+stack.innerHTML=L.map((l,i)=>`<div class="layer" data-i="${i}"><div class="plate" style="${l.grid}">${l.html}</div><div class="tag">${l.name}</div></div>`).join('');
+$('lbtn').innerHTML=L.map((l,i)=>`<button role="tab" data-i="${i}">${l.name}</button>`).join('');
+const layers=[...stack.children];
+function place(){
+  stack.style.transform=`${matchMedia('(max-width:600px)').matches?'scale(.72) ':''}rotateX(${rx}deg) rotateZ(${rz}deg)`;
+  layers.forEach((el,i)=>{const z=(i-2)*gap+(i==act?18:0);el.style.transform=`translateZ(${z}px)`;el.classList.toggle('on',i==act)});
+}
+function show(i){
+  act=i;const l=L[i];
+  $('pBig').textContent=l.big;$('pTitle').textContent=l.title;$('pText').textContent=l.text;
+  $('pFacts').innerHTML=l.facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  [...$('lbtn').children].forEach((b,j)=>{b.setAttribute('aria-pressed',j==i);b.setAttribute('aria-selected',j==i)});
+  place();
+}
+$('lbtn').onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+$('gap').oninput=e=>{gap=+e.target.value;place()};
+$('reset').onclick=()=>{rx=58;rz=-38;gap=95;$('gap').value=95;place()};
+const st=$('stage');let drag=null;
+st.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,rx,rz,moved:false,t:e.target};st.setPointerCapture(e.pointerId)});
+st.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;rz=drag.rz+dx*.4;rx=Math.max(0,Math.min(85,drag.rx-dy*.3));place()});
+st.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.layer');if(el)show(+el.dataset.i)}drag=null});
+addEventListener('resize',place);
+show(2);
+
+// compute: TFLOPS = SM × 4 TC × FMA/clk × 2 FLOP × 稀疏倍率 × clock
+const MOD={t5:{name:'T5000',sm:20,clk:1575},t4:{name:'T4000',sm:12,clk:1530}};
+const P=[
+ {k:'FP4',fma:4096,tc:1},{k:'FP8',fma:2048,tc:1},{k:'INT8',fma:2048,tc:1,u:'TOPS'},{k:'FP16 / BF16',fma:1024,tc:1},
+ {k:'TF32（推測）',fma:512,tc:1},{k:'FP32 CUDA 核心',fma:32,tc:0}];
+$('prec').innerHTML=P.map((p,i)=>`<option value="${i}" ${i==3?'selected':''}>${p.k}</option>`).join('');
+let sparse=false;
+const tf=(m,p,clk,s)=>m.sm*4*p.fma*2*(s&&p.tc?2:1)*clk*1e6/1e12;
+function calc(first){
+  const m=MOD[$('mod').value],p=P[$('prec').value],c=$('clk');
+  if(first){c.max=m.clk;c.value=m.clk}
+  const clk=+c.value;$('clkv').textContent=(clk/1000).toFixed(3)+' GHz';
+  $('sp').disabled=!p.tc;$('sp').setAttribute('aria-pressed',sparse&&p.tc);
+  const v=tf(m,p,clk,sparse),u=p.u||'TFLOPS';
+  $('res').innerHTML=`${v<10?v.toFixed(2):Math.round(v).toLocaleString()} <small>${u}</small>`;
+  $('form').textContent=`${m.sm} SM × 4 ${p.tc?'Tensor Core':'子分區'} × ${p.fma.toLocaleString()} ${p.tc?'FMA/clk':'lanes'} × 2 FLOP${sparse&&p.tc?' × 2（稀疏）':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
+  $('tbl').tBodies[0].innerHTML=P.map((q,i)=>`<tr class="${i==$('prec').value?'sel':''}"><td>${q.k}</td><td>${q.tc?q.fma.toLocaleString():'128 lanes/SM'}</td><td>${tf(m,q,m.clk,0).toFixed(1)}</td><td>${q.tc?tf(m,q,m.clk,1).toFixed(0):'—'}</td></tr>`).join('');
+}
+$('mod').onchange=()=>calc(1);$('prec').onchange=()=>calc();$('clk').oninput=()=>calc();
+$('sp').onclick=()=>{sparse=!sparse;calc()};
+calc(1);
+
+// roofline
+const BW=273e9,MEM=128,BS=[1,2,4,8,16,32,64,128,256,512,1024,2048];
+const peakFor=q=>tf(MOD.t5,P[q==2?3:q==1?1:0],1575,0)*1e12;
+const s=$('rsvg');
+function roof(){
+  const pm=+$('pm').value,bpp=+$('wq').value,bs=BS[$('bs').value];
+  $('pmv').textContent=pm+'B';$('bsv').textContent=bs;
+  const peak=peakFor(bpp),ai=2*bs/bpp,att=Math.min(peak,BW*ai);
+  const step=Math.max(pm*1e9*bpp/BW,2*pm*1e9*bs/peak),tps=bs/step,gb=pm*bpp,fit=gb<MEM*0.85;
+  $('tok').innerHTML=fit?`${tps<10?tps.toFixed(1):Math.round(tps).toLocaleString()} <small>token/s 總計</small>`:`<span style="color:var(--red)">放不下</span>`;
+  $('rfacts').innerHTML=[['權重大小',`${gb.toFixed(1)} GB / ${MEM} GB`],['每路速度',fit?`${(tps/bs).toFixed(1)} token/s`:'—'],['運算強度',`${ai.toFixed(1)} FLOP/byte`],['脊點',`${Math.round(peak/BW)} FLOP/byte`],['瓶頸',att<peak?'記憶體頻寬':'Tensor Core 算力'],['頻寬用到',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  const W=s.clientWidth,H=s.clientHeight,m={l:52,r:14,t:14,b:40},small=W<520;
+  const X=v=>m.l+(Math.log10(v)+1)/5*(W-m.l-m.r),Y=v=>H-m.b-(Math.log10(v)+1)/4.6*(H-m.t-m.b);
+  const ink=getComputedStyle(document.body).color;let g='';
+  [0.1,1,10,100,1000,10000].forEach(v=>g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="currentColor" opacity=".12"/>`+(small&&v%100==10?'':`<text x="${X(v)}" y="${H-m.b+18}" font-size="12" text-anchor="middle" fill="currentColor">${v}</text>`));
+  [0.1,1,10,100,1000].forEach(v=>g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${m.l-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="currentColor">${v}</text>`);
+  [[2,'FP16'],[1,'FP8'],[0.5,'FP4']].forEach(([q,n])=>{const pk=peakFor(q)/1e12,r=pk*1e12/BW;
+    g+=`<polyline fill="none" stroke="${q==bpp?'var(--red)':'currentColor'}" stroke-width="${q==bpp?3:1.5}" opacity="${q==bpp?1:.4}" points="${X(0.1)},${Y(BW*0.1/1e12)} ${X(r)},${Y(pk)} ${X(1e4)},${Y(pk)}"/><text x="${W-m.r-4}" y="${Y(pk)-6}" font-size="12" text-anchor="end" fill="currentColor">${n} ${Math.round(pk)}</text>`});
+  g+=`<circle cx="${X(Math.min(ai,1e4))}" cy="${Y(att/1e12)}" r="7" fill="var(--red)" stroke="${ink==='rgb(238, 238, 238)'?'#0e0e0e':'#fff'}" stroke-width="2"/>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">運算強度 FLOP/byte</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
+  s.innerHTML=g;
+}
+['pm','wq','bs'].forEach(id=>$(id).addEventListener('input',roof));
+const ro=new ResizeObserver(roof);ro.observe(s);
+}
+</script>
+</body>
+</html>
