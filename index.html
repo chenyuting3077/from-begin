@@ -554,8 +554,11 @@ const go=i=>mode=='top'?goTop(i):go3d(i);
 function setMode(m){stopTour();mode=m;queue=[];zoom=null;chained=false;ctl.enabled=true;
   $('mTop').setAttribute('aria-pressed',m=='top');$('m3d').setAttribute('aria-pressed',m=='3d');$('gapL').hidden=m!='3d';
   ctl.enableRotate=m=='3d';
-  layers.forEach((l,i)=>{l.visible=m=='3d'||i===Math.max(0,focus);setOp(l,1);setT(l,1,0,0,i*(m=='3d'?gap:TY))});
-  if(m=='top'){focus=Math.max(0,focus);marks(focus);offset();fitTop()}else go3d(focus>0?focus:-1); // keep the layer being looked at; from the Module start show the whole stack
+  const f=Math.max(0,focus),y0=layers[f].position.y,f3=focus>0?focus:-1; // keep the layer being looked at; from the Module start show the whole stack
+  layers.forEach((l,i)=>{l.visible=m=='3d'||i===f;setOp(l,1);setT(l,1,0,0,m=='3d'?i*gap+(f3>=0&&i>f3?40:0):i*TY)});
+  // the focused layer jumps to its new height: move the camera with it, or it lands right in front of the lens
+  const dy=layers[f].position.y-y0;cam.position.y+=dy;ctl.target.y+=dy;
+  if(m=='top'){focus=f;marks(focus);offset();fitTop()}else go3d(f3);
 }
 $('mTop').onclick=()=>setMode('top');$('m3d').onclick=()=>setMode('3d');
 $('lbtn').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
