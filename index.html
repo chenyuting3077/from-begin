@@ -111,7 +111,7 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
 
 <section class="band" id="compute"><div class="wrap">
 <h2>How fast is it? 2,070 TFLOPS is the best case</h2>
-<p>TFLOPS means trillions of calculations per second. The headline number is simply cores × work per clock × clock speed. It uses FP4, a tiny 4-bit number format, and sparsity, which skips half of the numbers because they are zero. With the 16-bit numbers most AI models use, Thor does about 258 TFLOPS. Fewer bits per number means more calculations per clock, but less precision.</p>
+<p>TFLOPS means trillions of floating-point operations (FLOP) per second. The headline number is simply Tensor Cores × FMAs per clock × 2 FLOP per FMA × clock speed; an FMA (fused multiply-add) computes a × b + c in one step. It uses FP4, a 4-bit floating-point format, and 2:4 sparsity, which skips the 2 zero values in every group of 4. With FP16/BF16, the 16-bit formats most AI models use, Thor does about 258 TFLOPS dense. Fewer bits per number means more calculations per clock, but less precision.</p>
 <div class="calc">
   <div>
     <div class="ctrl">
@@ -127,7 +127,7 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
     <p class="mute">Lower power modes slow the clock, and speed drops in proportion. Real programs usually reach 50–70% of these peaks.</p>
   </div>
   <div class="scroll">
-    <table id="tbl"><thead><tr><th>Precision</th><th>Multiply-adds per clock, per Tensor Core</th><th>Dense TFLOPS</th><th>Sparse TFLOPS</th></tr></thead><tbody></tbody></table>
+    <table id="tbl"><thead><tr><th>Precision</th><th>FMA / clock / Tensor Core</th><th>Dense TFLOPS</th><th>Sparse TFLOPS</th></tr></thead><tbody></tbody></table>
     <p class="mute">FP4, FP8 and FP16 match NVIDIA's published 2,070 / 1,035 / 517 sparse TFLOPS. TF32 and FP32 are estimates; NVIDIA has not published them for Thor.</p>
   </div>
 </div>
@@ -139,18 +139,18 @@ footer{padding:24px var(--edge);border-top:1px solid var(--line);color:var(--mut
 
 <section class="band" id="roofline"><div class="wrap">
 <h2>Why chatbots on Thor are limited by memory, not math</h2>
-<p>To write each word (token), a language model reads all of its weights from memory once and does only 2 calculations per weight. The Tensor Cores could do about 1,900 calculations in the time it takes to read one byte, so they mostly sit waiting for data. A good estimate is: words per second ≈ memory speed ÷ model size. Serving several users at once (batch) reuses each weight read, which is how to use more of the math.</p>
+<p>To generate each token, an LLM reads all of its weights from memory once and does 2 FLOP per weight. That ratio is the arithmetic intensity (FLOP per byte read). The Tensor Cores need about 1,900 FLOP/byte to stay busy, the ridge point, so batch-1 decode is memory-bound: tokens/s ≈ memory bandwidth ÷ model size. A larger batch reuses each weight read for several users and moves you toward the ridge.</p>
 <div class="ctrl">
   <label>Parameters <input type="range" id="pm" min="1" max="120" value="8"> <span id="pmv"></span></label>
   <label>Weight format <select id="wq"><option value="2">FP16 / BF16</option><option value="1" selected>FP8</option><option value="0.5">FP4</option></select></label>
-  <label>Users at once (batch) <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
+  <label>Batch (concurrent users) <input type="range" id="bs" min="0" max="11" value="0"> <span id="bsv"></span></label>
 </div>
 <div class="grid2">
   <div class="fig" id="rfig"><svg id="rsvg" role="img" aria-label="Roofline chart"></svg></div>
   <div>
     <div class="result" id="tok"></div>
     <dl class="facts" id="rfacts" style="font-size:15px"></dl>
-    <p class="mute">An upper bound: it counts only reading the weights. Real speed is usually 60–80% of this, and lower with long conversations.</p>
+    <p class="mute">An upper bound: it counts only weight reads, not the KV cache or attention. Real speed is usually 60–80% of this, and lower at long context.</p>
   </div>
 </div>
 </div></section>
@@ -180,7 +180,7 @@ sudo jetson_clocks --show   # current / max GPU clock
 <script>
 {
 const $=id=>document.getElementById(id);
-window.LAYERS=[{"name": "Module", "big": "T5000", "title": "The module: a whole computer on one board", "text": "This board is the entire computer: the Thor chip, 128 GB of memory and the power parts. The CPU and GPU share the same memory, so they never have to copy data to each other.", "facts": [["Size", "100 × 87 mm"], ["Memory", "128 GB LPDDR5X"], ["Memory speed", "273 GB/s: how fast data reaches the chip"], ["Power", "40–130 W, adjustable"]]}, {"name": "SoC", "big": "CPU + GPU", "title": "The Thor chip: a CPU and a GPU together", "text": "SoC means system on a chip: several processors on one piece of silicon. The CPU has 14 strong cores for step-by-step work. The GPU has thousands of simple cores that do the same math on lots of data at once, which is exactly what AI needs.", "facts": [["CPU", "14 Arm cores"], ["GPU", "2,560 CUDA cores"], ["Chip area", "≈391 mm² (Thor-U teardown)"]]}, {"name": "GPU", "big": "20 SMs", "title": "The GPU: 20 copies of one building block", "text": "The GPU is made of 20 identical blocks called SMs. Each pair of SMs is a TPC. All SMs share the L2 cache, a small fast memory that keeps recently used data close by.", "facts": [["SMs", "20"], ["TPCs", "10 (pairs of SMs)"], ["CUDA cores", "20 × 128 = 2,560"], ["Clock", "up to 1.575 GHz: 1.575 billion steps per second"]]}, {"name": "SM", "big": "128 cores", "title": "The SM: a small processor of its own", "text": "A GPU program is split into many small groups of threads. Each group runs on one SM and swaps data through the shared memory inside it. Every SM is divided into 4 equal quarters, called sub-partitions.", "facts": [["Quarters", "4 sub-partitions"], ["CUDA cores", "4 × 32 = 128"], ["Tensor Cores", "4, one per quarter"], ["Shared memory", "≈228 KB (estimated)"]]}, {"name": "Sub-partition", "big": "32 + 1", "title": "One quarter: 32 CUDA cores and 1 Tensor Core", "text": "Threads run in teams of 32, called warps. Each clock tick, the scheduler hands one instruction to all 32 cores at once, and each core does one multiply-add. The Tensor Core multiplies whole small matrices instead: 64 times the work of all 32 cores together. That is why AI runs on Tensor Cores.", "facts": [["Scheduler", "1 instruction per clock"], ["CUDA cores", "32, one multiply-add each per clock"], ["Tensor Core", "1, 2,048 FP8 multiply-adds per clock"], ["Registers", "64 KB: each thread's scratch space"]]}];
+window.LAYERS=[{"name": "Module", "big": "T5000", "title": "The module: a whole computer on one board", "text": "This board is the entire computer: the Thor chip, 128 GB of memory and the power parts. The CPU and GPU share the same memory, so they never have to copy data to each other.", "facts": [["Size", "100 × 87 mm"], ["Memory", "128 GB LPDDR5X"], ["Memory speed", "273 GB/s: how fast data reaches the chip"], ["Power", "40–130 W, adjustable"]]}, {"name": "SoC", "big": "CPU + GPU", "title": "The Thor chip: a CPU and a GPU together", "text": "SoC means system on a chip: several processors on one piece of silicon. The CPU has 14 strong cores for step-by-step work. The GPU has thousands of simple cores that do the same math on lots of data at once, which is exactly what AI needs.", "facts": [["CPU", "14 Arm cores"], ["GPU", "2,560 CUDA cores"], ["Chip area", "≈391 mm² (Thor-U teardown)"]]}, {"name": "GPU", "big": "20 SMs", "title": "The GPU: 20 copies of one building block", "text": "The GPU is made of 20 identical blocks called SMs. Each pair of SMs is a TPC. All SMs share the L2 cache, a small fast memory that keeps recently used data close by.", "facts": [["SMs", "20"], ["TPCs", "10 (pairs of SMs)"], ["CUDA cores", "20 × 128 = 2,560"], ["Clock", "up to 1.575 GHz: 1.575 billion steps per second"]]}, {"name": "SM", "big": "128 cores", "title": "The SM: a small processor of its own", "text": "A CUDA kernel is split into thread blocks. Each block runs on one SM, and its threads exchange data through the SM's shared memory. Every SM is divided into 4 equal quarters, called sub-partitions.", "facts": [["Sub-partitions", "4"], ["CUDA cores", "4 × 32 = 128"], ["Tensor Cores", "4, one per quarter"], ["Shared memory", "≈228 KB (estimated)"]]}, {"name": "Sub-partition", "big": "32 + 1", "title": "One quarter: 32 CUDA cores and 1 Tensor Core", "text": "Threads run in teams of 32, called warps. Each clock, the warp scheduler issues one instruction to all 32 CUDA cores at once (SIMT), and each core does one FMA (a × b + c). The Tensor Core multiplies whole small matrices instead: 2,048 FP8 FMAs per clock, 64× all 32 cores together. That is why AI runs on Tensor Cores.", "facts": [["Warp scheduler", "1 instruction per clock"], ["CUDA cores", "32, one FMA per clock each"], ["Tensor Core", "1 (5th gen), 2,048 FP8 FMA/clock"], ["Register file", "64 KB: each thread's registers"]]}];
 window.showCard=i=>{
   const l=LAYERS[i]||{"name": "Overview", "big": "5 layers", "title": "From the board down to one Tensor Core", "text": "A GPU is a chip full of small calculators that all work at the same time. Zoom in layer by layer to see how Thor organizes 2,560 of them. The green frame marks the part that the next layer magnifies.", "facts": [["CUDA cores", "2,560"], ["Peak speed", "2,070 TFLOPS (best case, see below)"], ["Memory", "128 GB"]]};
   $('pCrumb').textContent=i<0?'Exploded view':LAYERS.slice(0,i+1).map(x=>x.name).join(' › ');
@@ -205,7 +205,7 @@ function calc(first){
   $('sp').disabled=!p.tc;$('sp').setAttribute('aria-pressed',sparse&&p.tc);
   const v=tf(m,p,clk,sparse),u=p.u||'TFLOPS';
   $('res').innerHTML=`${v<10?v.toFixed(2):Math.round(v).toLocaleString('en')} <small>${u}</small>`;
-  $('form').textContent=`${m.sm} SMs × 4 ${p.tc?'Tensor Cores':'sub-partitions'} × ${p.fma.toLocaleString('en')} ${p.tc?'multiply-adds/clock':'cores'} × 2 calculations${sparse&&p.tc?' × 2 (sparsity)':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
+  $('form').textContent=`${m.sm} SMs × 4 ${p.tc?'Tensor Cores':'sub-partitions'} × ${p.fma.toLocaleString('en')} ${p.tc?'FMA/clk':'lanes'} × 2 FLOP${sparse&&p.tc?' × 2 (sparsity)':''} × ${(clk/1000).toFixed(3)} GHz = ${v.toFixed(1)} ${u}`;
   $('tbl').tBodies[0].innerHTML=P.map((q,i)=>`<tr class="${i==$('prec').value?'sel':''}"><td>${q.k}</td><td>${q.tc?q.fma.toLocaleString('en'):'128 lanes/SM'}</td><td>${tf(m,q,m.clk,0).toFixed(1)}</td><td>${q.tc?tf(m,q,m.clk,1).toFixed(0):'—'}</td></tr>`).join('');
 }
 $('mod').onchange=()=>calc(1);$('prec').onchange=()=>calc();$('clk').oninput=()=>calc();
@@ -221,7 +221,7 @@ function roof(){
   const peak=peakFor(bpp),ai=2*bs/bpp,att=Math.min(peak,BW*ai);
   const step=Math.max(pm*1e9*bpp/BW,2*pm*1e9*bs/peak),tps=bs/step,gb=pm*bpp,fit=gb<MEM*0.85;
   $('tok').innerHTML=fit?`${tps<10?tps.toFixed(1):Math.round(tps).toLocaleString('en')} <small>tokens/s total</small>`:`<span style="color:var(--g)">Doesn't fit</span>`;
-  $('rfacts').innerHTML=[['Weights',`${gb.toFixed(1)} GB / ${MEM} GB`],['Per user',fit?`${(tps/bs).toFixed(1)} tokens/s`:'—'],['Math per byte read',`${ai.toFixed(1)}`],['Needed to keep cores busy',`${Math.round(peak/BW)} per byte`],['Bottleneck',att<peak?'Memory bandwidth':'Tensor Core compute'],['Bandwidth used',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('rfacts').innerHTML=[['Weights',`${gb.toFixed(1)} GB / ${MEM} GB`],['Per stream',fit?`${(tps/bs).toFixed(1)} tokens/s`:'—'],['Arithmetic intensity',`${ai.toFixed(1)} FLOP/byte`],['Ridge point',`${Math.round(peak/BW)} FLOP/byte`],['Bottleneck',att<peak?'Memory bandwidth':'Tensor Core compute'],['Bandwidth used',`${(att/BW/ai*100).toFixed(0)}%`]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
   const W=s.clientWidth,H=s.clientHeight,m={l:52,r:14,t:14,b:40},small=W<520;
   const X=v=>m.l+(Math.log10(v)+1)/5*(W-m.l-m.r),Y=v=>H-m.b-(Math.log10(v)+1)/4.6*(H-m.t-m.b);
   let g='';
@@ -230,7 +230,7 @@ function roof(){
   [[2,'FP16'],[1,'FP8'],[0.5,'FP4']].forEach(([q,n])=>{const pk=peakFor(q)/1e12,r=pk*1e12/BW;
     g+=`<polyline fill="none" stroke="${q==bpp?'var(--g)':'currentColor'}" stroke-width="${q==bpp?3:1.5}" opacity="${q==bpp?1:.4}" points="${X(0.1)},${Y(BW*0.1/1e12)} ${X(r)},${Y(pk)} ${X(1e4)},${Y(pk)}"/><text x="${W-m.r-4}" y="${Y(pk)-6}" font-size="12" text-anchor="end" fill="currentColor">${n} ${Math.round(pk)}</text>`});
   g+=`<circle cx="${X(Math.min(ai,1e4))}" cy="${Y(att/1e12)}" r="7" fill="var(--g)" stroke="var(--bg)" stroke-width="2"/>`;
-  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">Calculations per byte read from memory</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor">Arithmetic intensity (FLOP/byte)</text><text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor">TFLOPS</text>`;
   s.innerHTML=g;
 }
 ['pm','wq','bs'].forEach(id=>$(id).addEventListener('input',roof));
@@ -364,10 +364,10 @@ block(g,{w:7.2,h:.18,d:.8,z:-3.1,y:.15,mat:MAT.sched,name:'Warp scheduler + disp
 block(g,{w:7.2,h:.16,d:.9,z:-2,y:.15,mat:MAT.rf,name:'Register file',info:'16K × 32-bit = 64 KB of per-thread registers',label:'Register file · 64 KB'});
 {const im=new THREE.InstancedMesh(new RoundedBoxGeometry(.46,.32,.46,2,.07),MAT.lane,32),o=new THREE.Object3D();
  for(let i=0;i<32;i++){o.position.set(-3.33+(i%8)*.55,.15+.16,-1.05+Math.floor(i/8)*.55);o.updateMatrix();im.setMatrixAt(i,o.matrix)}
- im.castShadow=im.receiveShadow=true;im.userData={name:'32 × FP32/INT32 lanes',info:'Each does one multiply-add per clock. These are the CUDA cores'};g.add(im);
- block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'Each does one multiply-add per clock',label:'32 × FP32/INT32 lanes',r:.004})}
-block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core (5th gen)',info:'Multiplies small matrices: 2,048 multiply-adds per clock, 64× all 32 CUDA cores',
-  label:'Tensor Core\n2,048 multiply-adds per clock',bg:(x,w,h)=>{x.strokeStyle='rgba(118,185,0,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
+ im.castShadow=im.receiveShadow=true;im.userData={name:'32 × FP32/INT32 lanes',info:'One FMA (a × b + c) per lane per clock. These are the CUDA cores'};g.add(im);
+ block(g,{w:4.4,h:.01,d:.4,x:-1.4,z:1.35,y:.15,mat:MAT.tpc,name:'32 × FP32/INT32 lanes',info:'One FMA per lane per clock',label:'32 × FP32/INT32 lanes',r:.004})}
+block(g,{w:2.5,h:.5,d:2.5,x:2.35,z:-.05,y:.15,mat:MAT.tc,name:'Tensor Core (5th gen)',info:'Matrix multiply-accumulate: 2,048 FP8 FMAs per clock, 64× all 32 CUDA cores',
+  label:'Tensor Core\n5th gen · 2,048 FP8 FMA/clk',bg:(x,w,h)=>{x.strokeStyle='rgba(118,185,0,.45)';x.lineWidth=2;for(let i=1;i<16;i++){x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke()}}});
 block(g,{w:3.4,h:.12,d:.9,x:-1.85,z:2.4,y:.15,mat:MAT.ldst,name:'LD/ST units',info:'Loads and stores to shared and global memory',label:'LD/ST'});
 block(g,{w:3.4,h:.12,d:.9,x:1.85,z:2.4,y:.15,mat:MAT.sfu,name:'SFU',info:'Special function unit: sin, exp, rsqrt',label:'SFU (sin · exp · rsqrt)'});
 
