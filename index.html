@@ -410,7 +410,7 @@ function block(g,{w,h,d,x=0,z=0,y=0,mat,name,info,label,bg,ink,hot,r}){
   if(label){const p=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,d*.92),new THREE.MeshBasicMaterial({map:textTex(label,w,d,bg,ink),transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
     p.rotation.x=-Math.PI/2;p.position.y=h+bt+.01;p.renderOrder=1;p.raycast=()=>{};m.add(p)}
   if(hot){const o=rr(w+.16,d+.16,r+.08);o.holes.push(rr(w+.05,d+.05,r+.025));
-    const ring=new THREE.Mesh(flat(o,h+bt+.02),ringMat);ring.renderOrder=2;ring.raycast=()=>{};m.add(ring);hots[layers.length-1]=m}
+    const ring=new THREE.Mesh(flat(o,h+bt+.02),ringMat.clone());ring.renderOrder=2;ring.raycast=()=>{};m.add(ring);hots[layers.length-1]=m}
   return m;
 }
 function scatter(g,n,mat,size,y,ok){
@@ -419,7 +419,7 @@ function scatter(g,n,mat,size,y,ok){
   im.castShadow=true;im.raycast=()=>{};g.add(im);
 }
 function layer(w,d,h,mat,name,info){
-  const i0=layers.length;const g=new THREE.Group();g.userData.i=layers.length;layers.push(g);scene.add(g);
+  const i0=layers.length;const g=new THREE.Group();g.userData.i=layers.length;g.renderOrder=layers.length;layers.push(g);scene.add(g);
   bases.push(block(g,{w,h,d,mat,name,info,r:i0?.22:.35}));return g;
 }
 
@@ -586,6 +586,9 @@ renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clie
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();offset()}
 const snap=()=>{if(fly){cam.position.copy(fly.p1);ctl.target.copy(fly.q1);fly=null}};
 const ro3=new ResizeObserver(()=>{resize();if(mode=='top'&&!zoom&&!tour){fitTop();snap()}});ro3.observe(stage);resize();
+// compile both opaque and faded variants and upload label textures now, not on the first zoom
+layers.forEach(l=>{l.visible=true;setOp(l,.5)});renderer.compile(scene,cam);layers.forEach(l=>setOp(l,1));renderer.compile(scene,cam);
+scene.traverse(o=>o.material?.map&&renderer.initTexture(o.material.map));
 setMode('top');snap();
 
 let running=true;new IntersectionObserver(([en])=>{const was=running;running=en.isIntersecting;if(running&&!was)requestAnimationFrame(loop)}).observe(stage);
