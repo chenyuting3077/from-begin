@@ -14,3 +14,4 @@ xdg-open index.html  # Linux
 ## 教學
 
 - [jetson-thor-gpu](jetson-thor-gpu/index.html)：Jetson AGX Thor GPU 的 top view 放大與 3D 爆炸圖、算力計算機、LLM roofline 估算（[設計取捨](jetson-thor-gpu/docs/design.md)）
+- [mujoco/1-model-and-pd](mujoco/1-model-and-pd/index.html)：MuJoCo 課程第 1 講，用 PD 控制讓機器人的腿停在目標姿勢
