@@ -1,0 +1,5 @@
+---
+/** The control law in Python, with the gains that the sliders set. */
+---
+<pre><code>q, dq = data.sensordata[:6], data.sensordata[6:12]
+data.ctrl[:] = <b data-gain="kp" /> * (q_target - q) - <b data-gain="kd" /> * dq</code></pre>

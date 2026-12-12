@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/model-and-pd/Stage.astro';
+import Text from '../../lectures/model-and-pd/text.mdx';
+---
+<Lecture title="Meet MuJoCo: a robot, its joints and PD control" lead="Load a wheeled biped in MuJoCo, read its sensors, and hold its legs at a target pose with joint-space PD control. The physics runs live in this page.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from lecture 1 of the <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture1">NTUT MuJoCo course</a>. Masses, dimensions and limits come from its <a href="https://github.com/morrisx28/mujoco_course/blob/53f7390/robot/pineapple_v0/bipedwheel.xml">pineapple_v0 model</a>. The shapes are simplified, and section 4 is an addition.
+  </Fragment>
+</Lecture>

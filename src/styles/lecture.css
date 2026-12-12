@@ -29,6 +29,7 @@ header h1{margin-top:20px}
 .view{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2)}
 .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .view h3{position:absolute;left:18px;top:14px;margin:0;font-size:15px;font-weight:400;line-height:1.4;color:var(--mute);z-index:1}
+#restart{position:absolute;right:12px;top:12px;z-index:1}
 .charts{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:12px}
 .chart{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .chart figcaption{font-size:14px;line-height:1.35;color:var(--mute)}
@@ -48,6 +49,7 @@ table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px;font-va
 th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
 thead th{color:var(--mute);font-weight:400}
 tbody th{white-space:nowrap}
+tbody td:first-child{font-weight:700;white-space:nowrap}
 td.num,th.num{text-align:right}
 th .key{display:inline-block;width:24px;margin-right:9px;vertical-align:4px}
 pre{margin:20px 0 0;background:var(--bg2);border:1px solid var(--line);padding:14px 16px;border-radius:12px;overflow-x:auto;font-size:14px;line-height:1.6}

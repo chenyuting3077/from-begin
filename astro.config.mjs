@@ -6,6 +6,8 @@ import remarkMath from 'remark-math';
 
 export default defineConfig({
   integrations: [mdx()],
+  // Vite's dependency bundling moves the script away from its .wasm file.
+  vite: { optimizeDeps: { exclude: ['@mujoco/mujoco'] } },
   markdown: {
     syntaxHighlight: false,
     processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex] }),

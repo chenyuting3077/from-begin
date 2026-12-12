@@ -1,0 +1,181 @@
+import Section from '../../components/Section.astro';
+import Slider from '../../components/Slider.astro';
+import LiveGains from './LiveGains.astro';
+
+<Section step={1}>
+
+## 1. The model
+
+A robot is described in **MJCF**, MuJoCo’s XML format. MuJoCo compiles it into two objects:
+
+<dl>
+  <dt>`mjModel`</dt><dd>Constants: masses, geometry, joint limits.</dd>
+  <dt>`mjData`</dt><dd>State: `qpos`, `qvel`, `ctrl`, `sensordata`.</dd>
+</dl>
+
+### MJCF elements
+
+<dl>
+  <dt>`body`</dt><dd>A rigid link. Nested bodies form the kinematic tree.</dd>
+  <dt>`joint`</dt><dd>A degree of freedom between a body and its parent.</dd>
+  <dt>`geom`</dt><dd>A shape for collision and rendering.</dd>
+  <dt>`inertial`</dt><dd>Mass, centre of mass and inertia of a body.</dd>
+  <dt>`actuator`</dt><dd>Turns `ctrl` into joint torque.</dd>
+  <dt>`sensor`</dt><dd>Writes a measurement to `sensordata`.</dd>
+</dl>
+
+```xml
+<body name="L_calf_link" pos="0 0.0383 -0.18">
+  <inertial mass="0.624823" … />
+  <joint name="L_calf_joint" axis="0 1 0" range="-3.3 0"/>
+  <geom type="box" size="0.025 0.0118 0.065"/>
+  <body name="L_wheel_link"> … </body>
+</body>
+
+<motor name="L_calf" joint="L_calf_joint"
+       ctrlrange="-23.7 23.7"/>
+<jointpos name="L_calf_pos" joint="L_calf_joint"/>
+```
+
+### This robot
+
+Each leg is a chain of three hinge joints: thigh, calf, wheel. The base is welded to the world, so `nq = nv = nu = 6`.
+
+Joints follow the order of the kinematic tree. Actuators follow their own list. Here the two orders differ: **`ctrl[0]` does not drive joint 0**.
+
+| Index | Joint | Range (rad) | Actuator | Max (Nm) |
+| --- | --- | --- | --- | --- |
+| 0 | <i class="dot" />R_thigh | 0 to 2.1 | <i class="dot left" />L_thigh | 23.7 |
+| 1 | <i class="dot" />R_calf | −3.3 to 0 | <i class="dot left" />L_calf | 23.7 |
+| 2 | <i class="dot" />R_wheel | free | <i class="dot left" />L_wheel | 3.69 |
+| 3 | <i class="dot left" />L_thigh | 0 to 2.1 | <i class="dot" />R_thigh | 23.7 |
+| 4 | <i class="dot left" />L_calf | −3.3 to 0 | <i class="dot" />R_calf | 23.7 |
+| 5 | <i class="dot left" />L_wheel | free | <i class="dot" />R_wheel | 3.69 |
+
+Print the names instead of guessing:
+
+```python
+for i in range(model.njnt): print(i, model.joint(i).name)
+for i in range(model.nu):   print(i, model.actuator(i).name)
+```
+
+### Sensors
+
+All readings share one flat array, `sensordata`. Joint sensors use the actuator order.
+
+| Slice | Reading |
+| --- | --- |
+| 0:6 | Joint position |
+| 6:12 | Joint velocity |
+| 12:18 | Joint torque from the actuators |
+| 18:22 | IMU orientation, quaternion (w, x, y, z) |
+| 22:25 | Gyroscope, in the IMU frame |
+| 25:28 | Accelerometer, in the IMU frame |
+| 28:37 | IMU position, linear and angular velocity, in the world frame |
+
+### Mass and centre of mass
+
+The total mass is 6.44 kg. With all joints at zero, the centre of mass (CoM) is 0.238 m from the wheel axle. In the target pose of section 3, it is 0.126 m away.
+
+```python
+mujoco.mj_forward(model, data)
+base = model.body("base_link").id
+model.body_subtreemass[base]   # total mass
+data.subtree_com[base]         # CoM, world frame
+```
+
+</Section>
+
+<Section step={2}>
+
+## 2. The simulation loop
+
+Each iteration does four things:
+
+1. Read `sensordata`.
+2. Compute torques.
+3. Write them to `ctrl`.
+4. Call `mj_step`. It computes contacts and accelerations, then integrates the state over one timestep.
+
+The timestep here is 0.005 s, so the controller runs at 200 Hz. MuJoCo’s default is 0.002 s.
+
+`mj_step` runs as fast as it can. To watch in real time, sleep for the rest of each timestep.
+
+</Section>
+
+<Section step={3}>
+
+## 3. PD control
+
+The actuators are torque motors: they do not accept a target angle. A PD controller turns the position error into torque:
+
+$$
+\tau = k_p(q^* - q) + k_d(\dot{q}^* - \dot{q})
+$$
+
+We hold a fixed pose, so $\dot{q}^* = 0$. The target $q^*$ is 1.27 rad for the thigh, −2.127 rad for the calf and 0 for the wheel. It is drawn in green.
+
+<LiveGains />
+
+### $k_p$: stiffness
+
+<Slider id="kp" label="kp" min={0} max={60} value={10} />
+
+At rest, PD torque must balance gravity. That takes a **steady-state error** of about $\tau_\text{gravity}/k_p$. Gravity puts 0.92 Nm on the calf in the target pose, so the error is about 0.09 rad at $k_p = 10$ and 0.02 rad at 40. At 0, the legs just hang.
+
+### $k_d$: damping
+
+<Slider id="kd" label="kd" min={0} max={2} step={0.1} value={0.1} />
+
+The damping term opposes velocity. Too little gives **overshoot** and a long **settling time**. It does not change the steady-state error. Press Restart after each change to compare from the same start.
+
+| kp | kd | Error (rad) | Overshoot (rad) | Settling (s) |
+| --- | --- | --- | --- | --- |
+| 10 | **0.1** | 0.096 | 1.20 | 0.90 |
+| 10 | **1** | 0.096 | none | 0.39 |
+| 40 | **0.1** | 0.023 | 1.37 | 7.33 |
+| 40 | **1** | 0.023 | 0.18 | 0.20 |
+
+<p class="mute">Calf joint. Settling: the time until the angle stays within 0.05 rad of its final value. At kd = 0.1 the calf hits its joint limit, which caps the overshoot.</p>
+
+### Torque saturation
+
+A motor cannot exceed its limit. The calf starts 2.127 rad from its target, so any $k_p$ above 11 asks for more than 23.7 Nm at first. MuJoCo clips it to `ctrlrange`, and the bar briefly turns orange.
+
+</Section>
+
+<Section step={4}>
+
+## 4. Release the base
+
+A real robot is not welded to the world. Adding `<freejoint/>` to the base gives it six more degrees of freedom:
+
+| | Welded | Free | Added |
+| --- | --- | --- | --- |
+| `nq` | 6 | 13 | position (3), quaternion (4) |
+| `nv` | 6 | 12 | linear (3), angular (3) velocity |
+
+<button class="go" id="release">Release the base</button>
+
+The PD loop still controls the joints, but the robot does not stay upright. Whatever the gains, it tips over or sinks until its thighs touch the floor.
+
+**Holding a pose is not balancing.** The controller only uses joint angles and velocities. Balancing also needs feedback on the tilt of the base, which the IMU measures and this loop ignores.
+
+</Section>
+
+<Section step={5}>
+
+## 5. Run it yourself
+
+Install MuJoCo, then save both files in the same folder.
+
+<div class="files"><button id="getXml">Download pineapple_v0.xml</button><button id="getPy">Download hold_pose.py</button></div>
+
+<pre><code id="script" /></pre>
+
+```bash
+pip install mujoco
+python hold_pose.py     # on macOS: mjpython hold_pose.py
+```
+
+</Section>
