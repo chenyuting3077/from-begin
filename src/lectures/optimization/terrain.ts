@@ -1,7 +1,8 @@
 /** The cost of the small problem as a landscape that can be seen from the side and from above. */
 import * as THREE from 'three';
+import { GREEN } from '../../lib/colors';
 import type { Point } from '../../lib/svg';
-import { GREEN, LEVELS, contours, cost } from './circlePlot';
+import { LEVELS, contours, cost } from './circlePlot';
 import { RADIUS } from './problems';
 
 /** Size of the map drawing, and its pixels per unit. The camera uses the same scale, so both line up from above. */

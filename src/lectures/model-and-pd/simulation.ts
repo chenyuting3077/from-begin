@@ -1,8 +1,7 @@
 import type { MainModule, MjModel } from '@mujoco/mujoco';
-import { TARGET, TIMESTEP, robotXml } from './robot';
-
-/** World position and orientation of every body, as flat arrays. */
-export interface Pose { pos: ArrayLike<number>; quat: ArrayLike<number> }
+import { TIMESTEP, robotXml } from '../../lib/pineapple';
+import type { Pose } from '../../lib/robotScene';
+import { TARGET } from './robot';
 
 /** The robot in MuJoCo, with a PD controller on its joints. */
 export function createSim(mj: MainModule) {

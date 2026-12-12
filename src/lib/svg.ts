@@ -31,3 +31,12 @@ export type Pen = ReturnType<typeof pen>;
 
 /** n + 1 evenly spaced values from a to b. */
 export const spread = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n);
+
+/** An arrow with its own head, so that every arrow can have its own colour. */
+export function arrow(p: Pen, from: Point, to: Point, color: string, width = 3) {
+  const dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy);
+  if (d < 4) return;
+  const u = [dx / d, dy / d], head = Math.min(13, d), b: Point = [to[0] - u[0] * head, to[1] - u[1] * head], w = head * 0.42;
+  p.line(from, b, { stroke: color, 'stroke-width': width });
+  p.add('polygon', { points: `${to} ${b[0] - u[1] * w},${b[1] + u[0] * w} ${b[0] + u[1] * w},${b[1] - u[0] * w}`, fill: color });
+}

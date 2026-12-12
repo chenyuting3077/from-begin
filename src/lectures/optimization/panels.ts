@@ -1,8 +1,9 @@
 /** The interactive figures that are drawn as SVG. */
+import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { num, pow, signed } from '../../lib/format';
-import { pen, spread, type Point } from '../../lib/svg';
-import { BLUE, GREEN, GREY, ORANGE, WHITE, arrow, plotWindow } from './circlePlot';
+import { arrow, pen, spread, type Point } from '../../lib/svg';
+import { plotWindow } from './circlePlot';
 import type { Result } from './kkt';
 import { RADIUS, balance, circle } from './problems';
 import { CENTRE, MAP, MAP_SCALE, REACH, createTerrain } from './terrain';

@@ -8,13 +8,6 @@
 #terrain svg{opacity:0;pointer-events:none}
 #terrain text{font:13px "Archivo",system-ui;fill:#d9d9d9}
 .tag.force{border-color:#fff;color:#fff}
-.legend{margin-right:14px;white-space:nowrap}
-.legend i{display:inline-block;width:20px;margin-right:7px;vertical-align:4px;border-top:3px solid var(--c)}
-.legend b{color:var(--ink);font-variant-numeric:tabular-nums}
-.choice{display:flex;flex:none;margin-left:auto}
-.choice button[aria-pressed=true]{position:relative;z-index:1;border-color:var(--g);color:var(--g)}
-.choice button:first-child{border-radius:10px 0 0 10px}
-.choice button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
 .panel .katex{font-size:1.1em;color:#fff}
 #conditionPanel .now,#cartpolePanel .now{min-height:56px}
 #conditionPanel .slider,#cartpolePanel .slider{font-size:15px}

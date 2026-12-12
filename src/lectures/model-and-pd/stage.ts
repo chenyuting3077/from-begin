@@ -1,10 +1,11 @@
 /** Runs the robot, and switches the figure panel as the text scrolls. */
 import loadMujoco from '@mujoco/mujoco';
 import { $, input } from '../../lib/dom';
+import { TIMESTEP, robotXml } from '../../lib/pineapple';
 import type { Point } from '../../lib/svg';
 import { drawTorque } from '../../lib/torqueBars';
 import { WINDOW, drawAngle } from './charts';
-import { TARGET, TIMESTEP, robotXml, script } from './robot';
+import { TARGET, script } from './robot';
 import { createSim } from './simulation';
 import { createView } from './view';
 

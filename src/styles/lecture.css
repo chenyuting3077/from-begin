@@ -92,6 +92,14 @@ button:hover{border-color:#555}
 .sub{padding-top:56px;min-height:80vh}
 footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}
 footer p{max-width:70ch}
+/* switch with two buttons, and the key of a line chart */
+.legend{margin-right:14px;white-space:nowrap}
+.legend i{display:inline-block;width:20px;margin-right:7px;vertical-align:4px;border-top:3px solid var(--c)}
+.legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.choice{display:flex;flex:none;margin-left:auto}
+.choice button[aria-pressed=true]{position:relative;z-index:1;border-color:var(--g);color:var(--g)}
+.choice button:first-child{border-radius:10px 0 0 10px}
+.choice button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
 /* formulas: aligned with the text, not centred */
 .katex{font-size:1.12em;white-space:nowrap}.katex-html{white-space:nowrap}
 .katex-display{margin:.8em 0 0;padding:2px 0;text-align:left;overflow-x:auto;overflow-y:hidden;color:var(--ink)}

@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export type Vec3 = [number, number, number];
+/** World position and orientation of every MuJoCo body, as flat arrays. */
+export interface Pose { pos: ArrayLike<number>; quat: ArrayLike<number> }
 export const GREEN = 0x76b900, ORANGE = 0xe8a33d;
 const RIGHT = 0xb9c4d0, BODIES = 9;
 
@@ -35,6 +37,12 @@ export function buildRobot(scene: THREE.Scene, ghost = false) {
   if (!ghost) add(1, block(0.217, 0.164, 0.14), 0x4a4f55, [-0.036, 0, 0.058]);
   return bodies;
 }
+
+export const placeBodies = (bodies: THREE.Group[], { pos, quat }: Pose) => bodies.forEach((g, i) => {
+  g.position.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
+  // MuJoCo stores w first, three.js stores it last.
+  g.quaternion.set(quat[4 * i + 1], quat[4 * i + 2], quat[4 * i + 3], quat[4 * i]);
+});
 
 export function buildCentreOfMass(scene: THREE.Scene) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.014, 24, 16), new THREE.MeshBasicMaterial({ color: ORANGE, depthTest: false }));
