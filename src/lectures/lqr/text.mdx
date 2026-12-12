@@ -127,8 +127,10 @@ $$
 J = \sum_{k=0}^{\infty} x_k^T Q\, x_k + u_k^T R\, u_k
 $$
 
-- $Q$: how bad an error is
-- $R$: how bad it is to use torque
+- $Q$: the price of each error. It holds one weight for each state.
+- $R$: the price of using torque.
+
+Both are multiplied by a square, so twice the error costs four times as much.
 
 So you choose $Q$ and $R$. You do not choose $K$.
 
