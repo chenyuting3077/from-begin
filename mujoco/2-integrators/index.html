@@ -55,11 +55,12 @@ math{font-size:1.12em}.eq math{font-size:1em}
 /* drawn as a shape: the font's own dot accent overlaps the letter */
 .dot{background:currentColor;border-radius:50%;position:relative;top:1px}
 .view h3 math{font-size:20px;color:#fff}
-.eq{font-size:22px;color:var(--ink);overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.eq{font-size:20px;color:var(--ink);overflow-x:auto;overflow-y:hidden;padding:2px 0}
 details{margin-top:1em}summary{cursor:pointer;color:var(--mute);font-size:15px}summary:hover{color:var(--ink)}
 button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:10px;cursor:pointer}button:hover{border-color:#555}
 .flow{display:block;width:100%;margin-top:22px}.flow rect{fill:var(--bg2);stroke:#555}.flow text{font:600 15px "Archivo",system-ui;fill:#fff;text-anchor:middle}.flow .small{font-size:13px;font-weight:400;fill:#a3a3a3}.flow .g{fill:var(--g);font-weight:700}.flow .int{stroke:var(--g);stroke-width:2.5}
 .spiral{display:block;width:100%;max-width:420px;margin:22px auto 0}.spiral text{font:13px "Archivo",system-ui;fill:#d9d9d9}
+.guess{display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,1fr);gap:16px;align-items:center}.guess caption{text-align:left;font-weight:700;padding-bottom:6px}.guess tbody th{font-weight:400;color:var(--mute);white-space:normal}.guess td{white-space:nowrap}.guess button{margin-top:14px}
 footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}footer p{max-width:70ch}
 :focus-visible{outline:2px solid var(--g);outline-offset:2px}
 #introExplicit th,#introImplicit th{width:38%}
@@ -160,7 +161,16 @@ footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}footer p{m
 <h3>The equation to solve</h3>
 <p>In Backward Euler, <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> is on both sides:</p>
 <p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo></math></p>
-<p>Move everything to one side. The <strong>residual</strong> <math><mi>r</mi></math> is zero when <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> is correct.</p>
+<p>The end point is unknown, so guess it, then check. <strong>A correct guess lands on itself.</strong></p>
+<p>Example: a block on a spring. Pull it to <math><mi>x</mi></math> = 1 and let go. Where does Backward Euler put it after one step of 0.5 s?</p>
+<svg class="flow" id="springFig" viewBox="0 0 540 182" role="img" aria-label="A block on a spring. Top: the start, pulled to x = 1 and at rest. Bottom: the block in the guessed state, with an arrow for its velocity"></svg>
+<p>The spring pulls the block back: <math><mover aria-label="x double dot"><mi>x</mi><mrow><mspace class="dot" width="3px" height="3px"/><mspace width="2px"/><mspace class="dot" width="3px" height="3px"/></mrow></mover><mo>=</mo><mo>−</mo><mi>x</mi></math>. So in state (<math><mi>x</mi></math>, <math><mi>v</mi></math>), position changes at rate <math><mi>v</mi></math> and velocity at rate <math><mo>−</mo><mi>x</mi></math>.</p>
+<p>In the plot, one point is one state: position across, velocity up.</p>
+<div class="guess">
+<svg class="flow" id="guessFig" viewBox="0 0 270 306" role="img" aria-label="The current guess, the derivative there, and where a step from the start with that derivative lands"></svg>
+<div><table><caption id="guessNo"></caption><tbody id="guessRows"></tbody></table><button id="guessNext"></button></div>
+</div>
+<p>The <strong>residual</strong> <math><mi>r</mi></math> is the landing point minus the guess. It is zero when <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> is correct.</p>
 <h3>Backward Euler</h3>
 <p class="eq"><math displaystyle="true"><mi>r</mi><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo><mo>−</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math></p>
 <h3>Implicit midpoint</h3>
@@ -170,6 +180,7 @@ footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}footer p{m
 <p class="eq"><math displaystyle="true"><mi>r</mi><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mfrac><mrow><mi>Δt</mi></mrow><mrow><mn>6</mn></mrow></mfrac><mo>(</mo><msub><mi>f</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mn>4</mn><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>m</mi></mrow></msub><mo>)</mo><mo>+</mo><msub><mi>f</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo><mo>−</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math></p>
 <p>Here <math><msub><mi>f</mi><mrow><mi>k</mi></mrow></msub><mo>=</mo><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>)</mo></math>. A cubic gives the midpoint, then Simpson’s rule averages the derivatives. This is equivalent to the three-stage Lobatto IIIA method.</p>
 <h3>Solving with Newton’s method</h3>
+<p>The figure above reuses each landing point as the next guess. This is <strong>fixed-point iteration</strong>: slow, and it fails on stiff systems. Newton’s method uses the Jacobian to make a better guess:</p>
 <p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>←</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msup><mrow><mo>(</mo><mfrac><mrow><mo>∂</mo><mi>r</mi></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow></mfrac><mo>)</mo></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>r</mi></math></p>
 <p>Start from <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub></math> and repeat until <math><mi>r</mi></math> is below a tolerance. Each iteration needs the residual, the Jacobian and a linear solve.</p>
 <p>An exact Jacobian <math><mo>∂</mo><mi>r</mi><mo>/</mo><mo>∂</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> gives quadratic convergence. CasADi derives it symbolically.</p>
@@ -199,12 +210,24 @@ den  = m1 + m2 s²
 <li><strong>The other four stay close to zero</strong> at small timesteps. Switch off both Euler methods to see their errors.</li>
 </ul>
 <h3>Why Euler drifts</h3>
-<p>For the oscillator <math><mover aria-label="x double dot"><mi>x</mi><mrow><mspace class="dot" width="3px" height="3px"/><mspace width="2px"/><mspace class="dot" width="3px" height="3px"/></mrow></mover><mo>=</mo><mo>−</mo><mi>x</mi></math>, the exact orbit in the phase plane is a circle. Its radius sets the energy.</p>
+<p>For the block on a spring, plot velocity against position: the <strong>phase plane</strong>. The exact orbit is a circle, and energy is half the radius squared. One step:</p>
+<svg class="flow" id="tangentFig" viewBox="0 0 540 192" role="img" aria-label="One step on the circle. Forward Euler follows the tangent at the start and lands outside. Backward Euler follows the tangent at the end point and lands inside."></svg>
+<ul>
+<li><strong>Forward Euler</strong> moves along the tangent at the start. A tangent leaves the circle, so the step lands outside. Each step multiplies the energy by <math><mn>1</mn><mo>+</mo><msup><mi>Δt</mi><mrow><mn>2</mn></mrow></msup></math>.</li>
+<li><strong>Backward Euler</strong> looks for an end point whose own tangent passes through the start. Seen from that end point, the start is the one outside, so the step lands inside. Each step divides the energy by <math><mn>1</mn><mo>+</mo><msup><mi>Δt</mi><mrow><mn>2</mn></mrow></msup></math>.</li>
+</ul>
+<p>Every step errs in the same direction, so the error accumulates: this is <strong>energy drift</strong>. After 27 steps with <math><mi>Δt</mi></math> = 0.2:</p>
 <svg class="spiral" id="spiral" viewBox="0 0 420 330" role="img" aria-label="Phase plane: Forward Euler spirals outward, Backward Euler spirals inward, implicit midpoint stays on the circle"></svg>
-<p>Forward Euler lands outside: energy grows by a factor of <math><mn>1</mn><mo>+</mo><msup><mi>Δt</mi><mrow><mn>2</mn></mrow></msup></math> per step. Backward Euler lands inside and shrinks by the same factor.</p>
+<p>Implicit midpoint errs to neither side here, so it stays on the circle.</p>
 <h3>Long-term energy drift</h3>
-<p>Implicit midpoint is <strong>symplectic</strong> when the state holds positions and momenta: at small steps, its energy error oscillates instead of drifting. Here the state holds velocities, so it is not exactly symplectic, but still <strong>time-reversible</strong>.</p>
-<p>Energy error over 1000 s at 10 ms: explicit midpoint drifts to 13 J, RK4 to −0.14 J. Implicit midpoint stays within about 0.2 J, with no clear drift.</p>
+<p>Over a long run, what matters is how the error grows:</p>
+<ul>
+<li><strong>Drift</strong>: it keeps growing in one direction.</li>
+<li><strong>Oscillation</strong>: it rises and falls, but stays near zero.</li>
+</ul>
+<table><caption class="mute" style="text-align:left">Maximum energy error at 10 ms (J)</caption><thead><tr><th>Method</th><th class="num">10 s</th><th class="num">100 s</th><th class="num">1000 s</th></tr></thead><tbody id="drift"></tbody></table>
+<p>The two explicit methods drift. The two implicit ones show no clear drift. Both are <strong>time-reversible</strong>: one step forward and one step back return to the start.</p>
+<p>Implicit midpoint is also <strong>symplectic</strong> when the state holds positions and momenta: it preserves area in the phase plane, and at small steps its energy error oscillates. With velocities in the state, as here, this is not exact.</p>
 </section>
 
 <section data-step="5">
@@ -492,6 +515,8 @@ function setDt() { dt = DTS[+$('dt').value]; $('dtv').textContent = `${dt * 1000
 ['Start', 'Middle, found with a half step', 'Average of start, middle (twice) and end', 'End', 'Halfway to the next state', 'Average of start, middle and end'].forEach((c, i) => $(METHODS[i].implicit ? 'introImplicit' : 'introExplicit').append(tableRow(METHODS[i], [c])));
 [['Simplest', 'Inaccurate, gains energy'], ['Accurate for its cost', 'Energy drifts'], ['Very accurate', 'Diverges at large steps'],
  ['Strongest damping', 'Inaccurate, loses energy'], ['No clear energy drift', 'Rings at large steps'], ['Most accurate here', 'Most work per step']].forEach((c, i) => $('overview').append(tableRow(METHODS[i], c)));
+// Precomputed: 1000 s of the double pendulum takes too long to run on page load.
+[[1, .24, 1.1, 13], [2, 9.3e-4, .014, .14], [4, .13, .15, .22], [5, 5.9e-4, 7.7e-4, 8.7e-4]].forEach(([i, ...e]) => $('drift').append(tableRow(METHODS[i], e.map(num), 'num')));
 METHODS.forEach((m, i) => { $('cost').append(tableRow(m, [m.order, m.cost])); $('errors').append(tableRow(m, [0, 3, 6].map(j => num(orderData()[i][j])), 'num')); });
 const svgPen = id => (tag, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; $(id).append(e); };
 const line = (add, [x1, y1], [x2, y2], a) => add('line', { x1, y1, x2, y2, ...a });
@@ -517,6 +542,53 @@ const line = (add, [x1, y1], [x2, y2], a) => add('line', { x1, y1, x2, y2, ...a 
     for (let k = 1; k < 3; k++) { x = m.step(f, x, 1); pts.push(at(k, x[0])); values.push(x[0]); }
     add('polyline', { points: pts.map(p => p.join()).join(' '), fill: 'none', stroke: m.color, 'stroke-width': 2.5, 'stroke-dasharray': m.implicit ? '6 4' : 'none' });
     pts.forEach(([cx, cy], k) => { add('circle', { cx, cy, r: 5, fill: m.color }); add('text', { x: cx + (i || k === 1 ? 0 : k ? -18 : 14), y: cy + (!i && k === 1 ? 20 : !i && k === 2 ? 4 : -12), class: 'small' }, k ? num(values[k - 1]) : '1'); });
+  });
+}
+{ // implicit step: guess the end point, check where it lands, repeat
+  const f = ([x, v]) => [v, -x], h = .5, start = [1, 0], at = ([x, v]) => [34 + (x - .68) * 470, 30 - v * 470], pair = p => `(${p.map(c => signed((abs(c) < .005 ? 0 : c).toFixed(2))).join(', ')})`;
+  let guess, n, old;
+  const drawSpring = () => {
+    const add = svgPen('springFig'), X = x => 190 + 160 * x; $('springFig').replaceChildren();
+    line(add, [X(0), 14], [X(0), 160], { stroke: '#666', 'stroke-dasharray': '3 4' }); add('text', { x: X(0), y: 176, class: 'small' }, 'rest, x = 0');
+    [['Start', start, 44, '#fff'], ['Guess', guess, 122, 'none']].forEach(([name, [x, v], y, fill]) => {
+      const l = X(x) - 24; line(add, [16, y - 26], [16, y + 20], { stroke: '#a3a3a3', 'stroke-width': 3 });
+      add('polyline', { points: Array.from({ length: 22 }, (_, k) => `${k === 0 ? 16 : k === 21 ? l : 28 + (l - 40) * (k - 1) / 19},${y + (k < 2 || k > 19 ? 0 : k % 2 ? 8 : -8)}`).join(' '), fill: 'none', stroke: '#a3a3a3', 'stroke-width': 1.5 });
+      add('rect', { x: l, y: y - 18, width: 48, height: 36, rx: 6 }); add('circle', { cx: X(x), cy: y, r: fill === 'none' ? 7 : 5, fill, stroke: '#fff', 'stroke-width': 2 });
+      if (abs(v) > .005) { line(add, [X(x), y - 28], [X(x) + v * 150, y - 28], { class: 'int', 'marker-end': 'url(#ag)' }); add('text', { x: X(x) + 12, y: y - 24, class: 'small g' }, 'v'); }
+      add('text', { x: 400, y: y - 3, style: 'text-anchor:start' }, name); add('text', { x: 400, y: y + 16, class: 'small', style: 'text-anchor:start' }, `x = ${signed(x.toFixed(2))}, v = ${signed(v.toFixed(2).replace('-0.00', '0.00'))}`);
+    });
+  };
+  const show = () => {
+    drawSpring(); const add = svgPen('guessFig'), d = f(guess), land = start.map((c, i) => c + h * d[i]), r = land.map((c, i) => c - guess[i]), done = Math.hypot(...r) < .005, orange = METHODS[3].color, g = at(guess), l = at(land);
+    $('guessFig').replaceChildren();
+    line(add, [16, 30], [262, 30], { stroke: '#2c2c2c' }); line(add, at([1, .04]), at([1, -.54]), { stroke: '#2c2c2c' });
+    add('text', { x: 140, y: 302, class: 'small' }, 'position x'); add('text', { x: 10, y: 150, class: 'small', transform: 'rotate(-90 10 150)' }, 'velocity v');
+    old.forEach(p => { const [cx, cy] = at(p); add('circle', { cx, cy, r: 3, fill: '#666' }); });
+    line(add, at(start), l, { stroke: orange, 'stroke-width': 2.5 });
+    if (!done) {
+      line(add, g, l, { stroke: '#fff', 'stroke-width': 1.5, 'stroke-dasharray': '3 4' });
+      const side = g[0] > l[0] + 1 ? 1 : -1; [[g, 'guess', side, 13], [l, 'lands', -side, 10]].forEach(([c, text, k, gap]) => add('text', { x: c[0] + k * gap, y: c[1] + 5, class: 'small', style: `text-anchor:${k > 0 ? 'start' : 'end'}` }, text));
+    } else add('text', { x: l[0] - 11, y: l[1] + 18, class: 'small g', style: 'text-anchor:end' }, 'end point');
+    add('text', { x: at(start)[0] + 10, y: 20, class: 'small', style: 'text-anchor:start' }, 'start'); add('circle', { cx: at(start)[0], cy: 30, r: 5, fill: '#fff' });
+    add('circle', { cx: l[0], cy: l[1], r: 5, fill: orange }); add('circle', { cx: g[0], cy: g[1], r: 8, fill: 'none', stroke: done ? '#76b900' : '#fff', 'stroke-width': 2 });
+    $('guessNo').textContent = done ? `Guess ${n}: lands on itself` : `Guess ${n}`; $('guessNext').textContent = done ? 'Start again' : 'Next guess';
+    $('guessRows').replaceChildren(...[['Guess', guess], ['Derivative there', d], ['Lands at', land], ['Residual', r]].map(([name, p]) => { const tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td'); th.textContent = name; td.className = 'num'; td.textContent = pair(p); tr.append(th, td); return tr; }));
+    $('guessNext').onclick = () => { if (done) { guess = start; n = 1; old = []; } else { old.push(guess); guess = land; n++; } show(); };
+  };
+  guess = start; n = 1; old = []; show();
+}
+{ // one step on the circle; the right angles show why the radius changes
+  const add = svgPen('tangentFig'), R = 170, f = ([x, v]) => [v, -x];
+  [0, 3].forEach((n, i) => {
+    const m = METHODS[n], C = [i * 280 + 14, 66], at = ([x, v]) => [C[0] + R * x, C[1] - R * v], start = [1, 0], end = m.step(f, start, .5), r = Math.hypot(...end), corner = i ? end : start, len = Math.hypot(...corner);
+    const arc = (rad, a) => add('polyline', { points: Array.from({ length: 31 }, (_, k) => at([rad * cos(.12 - k * .028), rad * sin(.12 - k * .028)]).join()).join(' '), fill: 'none', ...a });
+    add('text', { x: C[0] + 110, y: 16 }, m.name);
+    arc(1, { stroke: '#8a8a8a', 'stroke-width': 6, opacity: .5 }); arc(r, { stroke: m.color, 'stroke-width': 1.5, 'stroke-dasharray': '2 5' });
+    line(add, at([0, 0]), at(start), { stroke: '#777' }); line(add, at([0, 0]), at(end), { stroke: '#777' });
+    const u = corner.map(c => c / len * .07), side = i ? 1 : -1, t = [-u[1] * side, u[0] * side], q = (a, b) => at([corner[0] - a * u[0] + b * t[0], corner[1] - a * u[1] + b * t[1]]);
+    add('polyline', { points: [q(1, 0), q(1, 1), q(0, 1)].map(c => c.join()).join(' '), fill: 'none', stroke: '#fff', 'stroke-width': 1.5 });
+    line(add, at(start), at(end), { stroke: m.color, 'stroke-width': 3 });
+    [[start, '#fff', 'start', i ? 26 : 44, 4], [end, m.color, i ? 'lands inside' : 'lands outside', i ? -56 : 54, 16]].forEach(([c, fill, text, dx, dy]) => { const [cx, cy] = at(c); add('circle', { cx, cy, r: 5, fill }); add('text', { x: cx + dx, y: cy + dy, class: 'small' }, text); });
   });
 }
 { // phase-plane figure
