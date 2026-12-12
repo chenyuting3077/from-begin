@@ -14,9 +14,14 @@ a{color:inherit}
 h1,h2{font-weight:800;font-stretch:108%;line-height:1.1;text-wrap:balance;margin:0}
 h1{font-size:clamp(30px,3.6vw,44px)}h2{font-size:clamp(24px,2.6vw,32px)}h3{font-size:19px;margin:34px 0 0}
 p{margin:.8em 0 0;color:#d9d9d9}.mute{color:var(--mute);font-size:15px}
-.page{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-rows:auto 1fr;column-gap:clamp(28px,4vw,64px);padding:0 var(--edge)}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 52px var(--stage,52%);grid-template-rows:auto 1fr;padding:0 var(--edge)}
+.page.closed{grid-template-columns:minmax(0,1fr) 52px 0}.page.closed .stage{display:none}
+header,main{grid-column:1}header{grid-row:1}main{grid-row:2}header,main section{max-width:860px}
+.split{grid-column:2;grid-row:1/3;position:sticky;top:0;height:100vh;display:grid;place-items:center;cursor:col-resize;touch-action:none;border-radius:8px}
+.split::before,.split::after{content:"";grid-area:1/1;border-radius:9px}.split::before{width:1px;height:calc(100% - 40px);background:var(--line)}.split::after{width:5px;height:52px;background:#666}
+.split:focus-visible{outline:none}.split:hover::after,.split.drag::after,.split:focus-visible::after{background:var(--g)}
 header{padding-top:28px}header .home{font-size:15px;color:var(--mute);text-decoration:none}header .home:hover{color:var(--ink)}header h1{margin-top:20px}
-.stage{grid-column:2;grid-row:1/3;position:sticky;top:0;height:100vh;padding:20px 0;display:flex;flex-direction:column;gap:12px}
+.stage{container-type:inline-size;grid-column:3;grid-row:1/3;position:sticky;top:0;height:100vh;padding:20px 0;display:flex;flex-direction:column;gap:12px}
 .view{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:radial-gradient(110% 80% at 50% 45%,#161a12 0%,#070807 60%,#000 100%)}
 .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #msg{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:var(--mute)}
@@ -32,6 +37,7 @@ header{padding-top:28px}header .home{font-size:15px;color:var(--mute);text-decor
 .bar .track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#666}
 .bar .track i{position:absolute;top:0;bottom:0;background:var(--g)}.bar.max .track i{background:#e8a33d}.bar.max span:last-child{color:#e8a33d}
 .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+@container (max-width:540px){.charts{grid-template-columns:1fr}#plot{height:100px}}
 main section{padding:clamp(48px,9vh,90px) 0}main section:last-of-type{min-height:80vh}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;margin:20px 0 0}dt{font-weight:700}dd{margin:0;color:#d9d9d9}
 table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px;font-variant-numeric:tabular-nums}
@@ -55,6 +61,8 @@ footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}footer p{m
 <h1>Meet MuJoCo: a robot, its joints and PD control</h1>
 <p>Load a wheeled biped in MuJoCo, read its sensors, and hold its legs at a target pose with joint-space PD control. The physics runs live in this page.</p>
 </header>
+
+<div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the figure panel" aria-valuemin="0" aria-valuemax="72" title="Drag to resize. Double-click to reset."></div>
 
 <div class="stage">
 <div class="view" id="view"><p id="msg">Loading MuJoCo…</p><button id="restart" hidden>Restart</button></div>
@@ -417,6 +425,21 @@ $('getXml').onclick = () => save('pineapple_v0.xml', '<!-- Simplified pineapple_
 $('getPy').onclick = () => save('hold_pose.py', $('script').textContent);
 addEventListener('scroll', findStep, { passive: true }); addEventListener('resize', findStep);
 
+{ // resizable figure panel
+  const page = document.querySelector('.page'), split = $('split'), DEFAULT = 52; let size;
+  const resize = v => {
+    size = v < 20 ? 0 : Math.min(72, Math.max(32, v)); page.classList.toggle('closed', !size); page.style.setProperty('--stage', size + '%'); split.setAttribute('aria-valuenow', Math.round(size));
+    try { localStorage.setItem('stageWidth', size); } catch {}
+    dispatchEvent(new Event('resize'));
+  };
+  split.onpointerdown = e => { split.setPointerCapture(e.pointerId); split.classList.add('drag'); e.preventDefault(); split.focus({ preventScroll: true }); };
+  split.onpointermove = e => { if (!split.classList.contains('drag')) return; const r = page.getBoundingClientRect(), edge = parseFloat(getComputedStyle(page).paddingRight); resize((r.right - edge - 26 - e.clientX) / (r.width - 2 * edge) * 100); };
+  split.onpointerup = split.onpointercancel = () => split.classList.remove('drag');
+  split.ondblclick = () => resize(DEFAULT);
+  split.onkeydown = e => { const d = { ArrowLeft: 4, ArrowRight: -4 }[e.key]; if (!d) return; e.preventDefault(); resize(size ? (size + d < 32 ? 0 : size + d) : d > 0 ? 32 : 0); };
+  let saved = null; try { saved = localStorage.getItem('stageWidth'); } catch {}
+  resize(saved === null ? DEFAULT : +saved);
+}
 let last = performance.now(), owed = 0;
 requestAnimationFrame(function frame(now) {
   owed = Math.min(.1, owed + Math.max(0, now - last) / 1000); last = now;
