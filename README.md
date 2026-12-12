@@ -1,16 +1,16 @@
-# From Begin
+# Robotics From Begin
 
 Robotics 的互動教學網頁，一個主題一個資料夾。
 
 ## 使用
 
-直接用瀏覽器開 https://chenyuting3077.github.io/from-begin/ 。
+直接用瀏覽器開 https://chenyuting3077.github.io/robotics-from-begin/ 。
 
 在自己的電腦執行需要 Node 22.23.4 以上，啟動後開 http://localhost:4321 ：
 
 ```bash
-git clone https://github.com/chenyuting3077/from-begin.git
-cd from-begin
+git clone https://github.com/chenyuting3077/robotics-from-begin.git
+cd robotics-from-begin
 npm install
 npm run dev
 ```
@@ -19,14 +19,14 @@ npm run dev
 
 ### MuJoCo 課程
 
-- [mujoco/1-model-and-pd](https://chenyuting3077.github.io/from-begin/mujoco/1-model-and-pd/)：第 1 講，用 PD 控制讓機器人的腿停在目標姿勢
-- [mujoco/2-integrators](https://chenyuting3077.github.io/from-begin/mujoco/2-integrators/)：第 2 講，比較六種數值積分器的能量誤差、精度階數與 stiffness
-- [mujoco/3-optimization](https://chenyuting3077.github.io/from-begin/mujoco/3-optimization/)：第 3 講，用 KKT 條件與 Newton 法找出機器人站著不動的姿勢
-- [mujoco/4-lqr](https://chenyuting3077.github.io/from-begin/mujoco/4-lqr/)：第 4 講，用 LQR 算出回授，讓機器人被推也不倒
+- [mujoco/1-model-and-pd](https://chenyuting3077.github.io/robotics-from-begin/mujoco/1-model-and-pd/)：第 1 講，用 PD 控制讓機器人的腿停在目標姿勢
+- [mujoco/2-integrators](https://chenyuting3077.github.io/robotics-from-begin/mujoco/2-integrators/)：第 2 講，比較六種數值積分器的能量誤差、精度階數與 stiffness
+- [mujoco/3-optimization](https://chenyuting3077.github.io/robotics-from-begin/mujoco/3-optimization/)：第 3 講，用 KKT 條件與 Newton 法找出機器人站著不動的姿勢
+- [mujoco/4-lqr](https://chenyuting3077.github.io/robotics-from-begin/mujoco/4-lqr/)：第 4 講，用 LQR 算出回授，讓機器人被推也不倒
 
 ### 硬體
 
-- [jetson-thor-gpu](https://chenyuting3077.github.io/from-begin/jetson-thor-gpu/index.html)：Jetson AGX Thor GPU 的 top view 放大與 3D 爆炸圖、算力計算機、LLM roofline 估算（[設計取捨](public/jetson-thor-gpu/docs/design.md)）
+- [jetson-thor-gpu](https://chenyuting3077.github.io/robotics-from-begin/jetson-thor-gpu/index.html)：Jetson AGX Thor GPU 的 top view 放大與 3D 爆炸圖、算力計算機、LLM roofline 估算（[設計取捨](public/jetson-thor-gpu/docs/design.md)）
 
 ## 引用來源
 

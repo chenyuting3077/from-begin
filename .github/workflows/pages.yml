@@ -23,7 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx astro build --site https://chenyuting3077.github.io --base /from-begin
+      - run: npx astro build --site https://chenyuting3077.github.io --base "/${{ github.event.repository.name }}"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
