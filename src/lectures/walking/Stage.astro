@@ -1,0 +1,57 @@
+---
+import Slider from '../../components/Slider.astro';
+import './walking.css';
+---
+<div class="stack" id="walkPanel">
+  <div class="view scene" id="view"><h3>The planned walk, at a quarter of the real speed</h3><p id="msg">Loading the robot…</p></div>
+  <div class="chart" id="test" hidden>
+    <figcaption>From above<br /><span class="legend" style="--c:#fff"><i></i>path of the body</span><span class="legend" style="--c:#4a8fe7"><i></i>path of the push</span></figcaption>
+    <canvas id="allTop" role="img" aria-label="Footprints from above, with the path of the body between them"></canvas>
+    <Slider id="allStep" label="Step" min={1} max={5} value={4} />
+    <Slider id="allSingle" label="Time on one foot" min={10} max={40} value={17} />
+    <Slider id="allLift" label="Lift" min={1} max={6} value={4} />
+    <div class="now"><p id="allNow" aria-live="polite"></p></div>
+  </div>
+</div>
+<div class="panel" id="timingPanel" hidden>
+  <h3>From above, at a quarter of the real speed. Green: the foot is on the ground.</h3>
+  <canvas class="fill" id="timingTop" role="img" aria-label="Footprints from above. The foot on the ground is green"></canvas>
+  <h3>When each foot is on the ground. Light bands: both are.</h3>
+  <canvas id="timingFig" role="img" aria-label="One row for each foot. A green bar means that the foot is on the ground"></canvas>
+  <Slider id="step" label="Step" min={1} max={5} value={4} />
+  <Slider id="single" label="Time on one foot" min={10} max={40} value={17} />
+  <Slider id="double" label="Time on both feet" min={0} max={20} value={3} />
+  <div class="now"><p id="timingNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="fallPanel" hidden>
+  <h3>From the side. The foot stays where it is.</h3>
+  <canvas class="fill" id="fallFig" role="img" aria-label="A body above a foot. An arrow shows its acceleration away from the foot"></canvas>
+  <Slider id="ahead" label="Body ahead of the push" min={-6} max={6} value={3} />
+  <div class="now"><p id="fallNow" aria-live="polite"></p><button id="letGo">Let go</button></div>
+</div>
+<div class="panel" id="pushPanel" hidden>
+  <h3>From the side. The ground pushes along the line through the body.</h3>
+  <canvas class="fill" id="pushFig" role="img" aria-label="The ground pushes at one point of the foot. An arrow shows the acceleration of the body"></canvas>
+  <Slider id="pushAt" label="Push, from heel to toe" min={-3} max={3} step={0.5} value={0} />
+  <Slider id="where" label="Body ahead of the foot" min={-8} max={8} value={2} />
+  <div class="now"><p id="pushNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="aheadPanel" hidden>
+  <h3>From the side, at a quarter of the real speed</h3>
+  <canvas class="fill" id="aheadSide" role="img" aria-label="The body over six steps"></canvas>
+  <h3>The same against time<br /><span class="legend" style="--c:#fff"><i></i>body</span><span class="legend dash" style="--c:#a3a3a3"><i></i>plan</span><span class="legend" style="--c:#47651a"><i></i>foot that carries</span></h3>
+  <canvas id="aheadFig" role="img" aria-label="Position of the body and of the feet against time"></canvas>
+  <Slider id="speed" label="Start speed" min={-2} max={2} step={0.5} value={0} />
+  <div class="now"><p id="aheadNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="swingPanel" hidden>
+  <h3>The free foot from the side. The outlines are equal times apart.</h3>
+  <canvas class="fill" id="swingPath" role="img" aria-label="Path of the free foot from lift-off to landing"></canvas>
+  <h3>Its forward speed</h3>
+  <canvas id="swingSpeed" role="img" aria-label="Forward speed of the free foot against time"></canvas>
+  <Slider id="lift" label="Lift" min={1} max={6} value={4} />
+  <div class="now"><p id="swingNow" aria-live="polite"></p><div class="choice"><button id="constant">Constant speed</button><button id="smooth">Smooth</button></div></div>
+</div>
+<script>
+  import './stage';
+</script>

@@ -1,0 +1,18 @@
+/* figures of the walking lecture */
+.stack{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+canvas.fill{flex:1 1 0;min-height:120px;width:100%}
+#timingFig{width:100%;height:150px}
+#aheadFig{width:100%;height:250px}
+#swingSpeed{width:100%;height:180px}
+#allTop{display:block;width:100%;height:200px}
+#test .slider{border:0;margin:0;padding:0;font-size:15px}
+#test .now{min-height:30px}
+.legend.dash i{border-top-style:dashed}
+.panel .slider{font-size:15px}
+.panel .now{min-height:56px}
+.slider output{min-width:6ch;text-align:right}
+.tag.body{border-color:#fff;color:#fff}
+.tag.push{border-color:#4a8fe7;color:#4a8fe7}
+/* a shorter section would already show the figure of the next one */
+main section{min-height:80vh}
+main section:last-of-type{min-height:100vh}

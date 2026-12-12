@@ -1,0 +1,13 @@
+---
+import { link } from '../../lib/link';
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/walking/Stage.astro';
+import Text from '../../lectures/walking/text.mdx';
+---
+<Lecture title="Walking: when and where to step" lead="To walk, a robot keeps changing the foot that carries it. Plan the steps, and the motion of the body that fits them.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture5">lecture 5</a> of the <a href="https://github.com/morrisx28/mujoco_course">NTUT MuJoCo course</a> by <a href="https://github.com/morrisx28">morrisx28</a>, which provides the walking model and the default gait. The course plans with <a href="https://github.com/Rhoban/placo">Placo</a>; this page uses its own planner. The robot is the <a href="https://github.com/apirrone/Open_Duck_Mini">Open Duck Mini</a> by Antoine Pirrone and contributors (<a href={link('/open-duck-mini/LICENSE')}>Apache-2.0</a>), <a href={link('/open-duck-mini/README.md')}>simplified</a> for this page. The text, figures and code are our own. This page is not affiliated with these projects.
+  </Fragment>
+</Lecture>

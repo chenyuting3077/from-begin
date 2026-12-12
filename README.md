@@ -23,6 +23,7 @@ npm run dev
 - [mujoco/2-integrators](https://chenyuting3077.github.io/robotics-from-begin/mujoco/2-integrators/)：第 2 講，比較六種數值積分器的能量誤差、精度階數與 stiffness
 - [mujoco/3-optimization](https://chenyuting3077.github.io/robotics-from-begin/mujoco/3-optimization/)：第 3 講，用 KKT 條件與 Newton 法找出機器人站著不動的姿勢
 - [mujoco/4-lqr](https://chenyuting3077.github.io/robotics-from-begin/mujoco/4-lqr/)：第 4 講，用 LQR 算出回授，讓機器人被推也不倒
+- [mujoco/5-walking](https://chenyuting3077.github.io/robotics-from-begin/mujoco/5-walking/)：第 5 講，規劃雙足機器人什麼時候踏、踏在哪裡，以及身體怎麼跟著移動
 
 ### 硬體
 
@@ -32,4 +33,5 @@ npm run dev
 
 - MuJoCo 課程：改編自 morrisx28 的 [NTUT MuJoCo course](https://github.com/morrisx28/mujoco_course/tree/53f7390)，機器人參數也來自課程；文字、圖和程式是自己寫的。
 - Jetson：見該頁的 Sources。
+- 第 5 講的機器人模型：[Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini)（Apache-2.0），[改過的地方](public/open-duck-mini/README.md)。
 - 套件：[MuJoCo](https://github.com/google-deepmind/mujoco)（Apache-2.0）、[Three.js](https://github.com/mrdoob/three.js)（MIT）、[KaTeX](https://github.com/KaTeX/KaTeX)（MIT）、[Astro](https://github.com/withastro/astro)（MIT）。

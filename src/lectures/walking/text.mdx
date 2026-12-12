@@ -1,0 +1,150 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1}>
+
+## 1. The goal
+
+The robot of lecture 4 had wheels, and stayed above them. This one has feet. To walk, it must lift a foot, and then only the other foot carries it (green).
+
+On one foot, the robot starts to fall. The next foot must land in time, in the right place, to catch it. So we plan the walk first:
+
+1. When does each foot carry the robot?
+2. Where can the ground push?
+3. How must the body move?
+4. How does the free foot get to its next place?
+
+The figure shows such a plan. The robot is the Open Duck Mini: 2 kg, with its centre of mass 20 cm above the ground.
+
+</Section>
+
+<Section step={2}>
+
+## 2. Which foot carries the robot
+
+A walk repeats two phases:
+
+- **Single support**: one foot carries the robot. The other one swings forward.
+- **Double support**: both feet are on the ground. The load moves from one foot to the other.
+
+You choose how long each phase takes, $T$, and how far a step goes. The speed follows:
+
+$$
+\text{speed} = \frac{\text{step}}{T_{\text{single}} + T_{\text{double}}}
+$$
+
+Set **Time on both feet** to 0. Now the load must jump from one foot to the other.
+
+</Section>
+
+<Section step={3}>
+
+## 3. On one foot, the body falls
+
+Keep the body at the same height. Then only one thing decides its acceleration: how far it is ahead of the place where the ground pushes.
+
+$$
+\ddot{c} = g\,\frac{c - p}{h}
+$$
+
+- $c$: where the body is, measured at its centre of mass. $\ddot{c}$ is its acceleration.
+- $p$: where the ground pushes
+- $h$: the height of the body
+- $g$: gravity, 9.8 m/s²
+
+Drag the body forward: it accelerates forward. Press **Let go**: the further it is, the faster it leaves.
+
+This is the pole of lecture 4 again, the **linear inverted pendulum**. To catch it, the robot must move $p$: a little under the foot, or further with the next step.
+
+</Section>
+
+<Section step={4}>
+
+## 4. Where the ground pushes
+
+When you stand, the ground pushes up on your whole sole. Lean forward, and it pushes harder under your toes.
+
+We replace all of this by one push at one point: the average place, where harder pushes count more. This is $p$, the **zero moment point** (ZMP).
+
+The robot moves $p$ with its ankles. Drag **Push**: it steers the body.
+
+- $p$ behind the body: it accelerates forward.
+- $p$ ahead of the body: it accelerates backward.
+
+But the ground can only push where there is a foot, so $p$ stops at the heel and at the toe. With both feet down, it can also be between them.
+
+### Try it
+
+Move the body past the toe, 5 cm ahead. Can the push still bring it back?
+
+<details>
+<summary>Where must the ground push?</summary>
+
+To get the acceleration you want, turn the equation of section 3 around:
+
+$$
+p = c - h\,\frac{\ddot{c}}{g}
+$$
+
+If this $p$ is outside the foot, the foot tips over its edge.
+
+</details>
+
+</Section>
+
+<Section step={5}>
+
+## 5. Plan more than one step
+
+In each step, the body starts behind the foot, passes over it, and ends ahead of it. Then the next foot takes over. This only works at the right speed:
+
+- **Too slow**: the body does not get over the foot, and falls backward.
+- **Too fast**: the body runs ahead of the feet, and falls forward.
+
+Change **Start speed** by half a percent. The first steps look fine, but the error keeps growing.
+
+So one good step is not enough. The planner looks at many steps together, and finds the motion that works for all of them.
+
+A real robot never has exactly the right speed. It also needs feedback, as in lecture 4.
+
+</Section>
+
+<Section step={6}>
+
+## 6. Move the free foot
+
+The free foot has the time of one single support to reach its next place. It must clear the ground, and land softly.
+
+Compare the two:
+
+- **Constant speed**: the simplest plan. The foot lands at full speed, and hits the ground.
+- **Smooth**: the foot starts and lands with no speed. It moves faster in the middle.
+
+<details>
+<summary>The smooth path</summary>
+
+$u$ goes from 0 at lift-off to 1 at landing. The part of the way that is done, and the height, are
+
+$$
+s = 3u^2 - 2u^3, \qquad z = 16\,H\,u^2(1-u)^2
+$$
+
+$H$ is the lift. Both have no speed at $u = 0$ and $u = 1$.
+
+</details>
+
+</Section>
+
+<Section step={7}>
+
+## 7. Put it together
+
+Now all parts run together. Look from above:
+
+- The **push** stays on the foot that carries, and crosses over while both are down.
+- The **body** does not go over the feet. It sways between them.
+
+Raise **Time on one foot**. The body has more time to fall to the side, so it must sway further. Quick steps need less sway.
+
+This is only a plan. It does not check if the feet slip, or if the motors are strong enough. The knees even bend further here than the real robot allows. How to find the joint angles is lecture 6.
+
+</Section>
