@@ -192,25 +192,32 @@ Each repeat looks one step further ahead. Drag **Look ahead**:
 
 ## 6. Will it stay up?
 
-We have a $K$. Does it keep the robot up? We can check before we run anything.
+One number tells, before we run the robot: what the error is multiplied by in every step.
 
-With feedback, every step multiplies the error by the same matrix:
+- **Above 1**: the error grows. The robot falls.
+- **Below 1**: the error shrinks. The robot returns.
+
+Compare the two:
+
+- **Motors off**: 1.10. Every step makes the fall 10% larger.
+- **Feedback**: 0.99. That looks close to 1, but there are 100 steps in a second, and 0.99 multiplied 100 times is about a third.
+
+This number is the largest **pole**.
+
+<details>
+<summary>Where the number comes from</summary>
+
+With feedback, one step is
 
 $$
 x_{k+1} = (A_d - B_d K)\, x_k
 $$
 
-The eigenvalues of this matrix are the **poles**. They are not the numbers in $K$, but they change with $K$. A 4 × 4 matrix has four, and each one multiplies a part of the error:
+The **poles** are the eigenvalues of this matrix. The state has four numbers, so there are four poles. Each one multiplies its own part of the error. The largest one decides, because its part is the last to disappear. If it is below 1, so are the others.
 
-- **Above 1**: that part grows in every step.
-- **Below 1**: it shrinks to zero.
+A pole can be a complex number. Then its size counts. A size below 1 is called inside the **unit circle**.
 
-So the robot returns only if all four are below 1. Compare:
-
-- **Motors off**: one pole is 1.10. The fall gets 10% larger every step.
-- **Feedback**: all four are below 1. The robot comes back.
-
-A pole can be a complex number. Then its size must be below 1. This is called being inside the **unit circle**.
+</details>
 
 </Section>
 

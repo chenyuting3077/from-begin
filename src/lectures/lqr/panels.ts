@@ -196,17 +196,17 @@ export function horizonFigure() {
   };
 }
 
-/** Section 6: the cart-pole with the motors off or with feedback, and its four poles as bars that start at 1. */
+/** Section 6: the cart-pole with the motors off or with feedback, and its largest pole as a bar that starts at 1. */
 export function poleFigure() {
-  const K = gainFor(10), LOW = 0.5, HIGH = 1.25, player = replay(1, 0.25);
-  let sizes: number[] = [];
+  const K = gainFor(10), LOW = 0.85, HIGH = 1.15, player = replay(1, 0.25);
+  let largest = 1;
   const show = (on: boolean) => {
     const used = on ? K : [0, 0, 0, 0];
     player.use(used, 5 * DEGREE); player.again();
-    sizes = poles(used).map(([re, im]) => Math.hypot(re, im)).sort((a, b) => b - a);
+    largest = max(...poles(used).map(([re, im]) => Math.hypot(re, im)));
     $('polesOff').setAttribute('aria-pressed', String(!on));
     $('polesOn').setAttribute('aria-pressed', String(on));
-    $('polesNow').textContent = on ? 'All four are below 1: the robot returns.' : 'One is above 1: the robot falls.';
+    $('polesNow').textContent = on ? 'Below 1: the robot returns.' : 'Above 1: the robot falls.';
   };
   $('polesOff').onclick = () => show(false);
   $('polesOn').onclick = () => show(true);
@@ -214,7 +214,7 @@ export function poleFigure() {
   return (passed: number) => {
     player.advance(passed);
     drawCart('poleCart', player.states[player.now], 0.9);
-    const { g, w, h } = canvas('poleFig'), X = (v: number) => (w * (v - LOW)) / (HIGH - LOW), one = X(1), top = 34, row = (h - top) / 4;
+    const { g, w, h } = canvas('poleFig'), X = (v: number) => (w * (v - LOW)) / (HIGH - LOW), one = X(1), top = 34, y = (top + h) / 2, grows = largest > 1;
     g.globalAlpha = 0.12;
     g.fillStyle = GREEN; g.fillRect(0, top, one, h - top);
     g.fillStyle = ORANGE; g.fillRect(one, top, w - one, h - top);
@@ -224,15 +224,10 @@ export function poleFigure() {
     g.fillStyle = ORANGE; g.textAlign = 'right'; g.fillText('above 1: grows', w, 14);
     g.fillStyle = WHITE; g.textAlign = 'center'; g.fillText('1', one, 14);
     g.strokeStyle = WHITE; g.lineWidth = 1.5; segment(g, [one, top - 8], [one, h]);
-    sizes.forEach((size, i) => {
-      const y = top + row * (i + 0.5), side = size > 1.0005 ? 1 : size < 0.9995 ? -1 : 0;
-      g.strokeStyle = g.fillStyle = side > 0 ? ORANGE : side < 0 ? GREEN : WHITE;
-      g.lineWidth = 8; segment(g, [one, y], [X(size), y]);
-      disc(g, [X(size), y], 7);
-      g.textAlign = side < 0 ? 'right' : 'left';
-      g.fillText(`× ${size.toFixed(2)}`, X(size) + (side < 0 ? -14 : 14), y);
-      g.textAlign = 'left'; g.fillStyle = side > 0 ? ORANGE : WHITE;
-      g.fillText(`pole ${i + 1}${side > 0 ? ': the fall' : ''}`, 10, y);
-    });
+    g.strokeStyle = g.fillStyle = grows ? ORANGE : GREEN;
+    g.lineWidth = 10; segment(g, [one, y], [X(largest), y]);
+    disc(g, [X(largest), y], 9);
+    g.font = font(20, '700'); g.textAlign = 'center';
+    g.fillText(`× ${largest.toFixed(2)}`, X(largest) - (grows ? 0 : 30), y - 26);
   };
 }

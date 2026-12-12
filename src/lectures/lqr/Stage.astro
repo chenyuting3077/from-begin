@@ -51,8 +51,8 @@ const LINES = [['position', '#4a8fe7'], ['tilt', '#fff'], ['speed', '#e0662f'], 
 <div class="panel" id="polePanel" hidden>
   <h3>Starting from a tilt of 5°, at a quarter of the real speed</h3>
   <canvas class="cart" id="poleCart" role="img" aria-label="A cart-pole that falls with the motors off and returns with feedback"></canvas>
-  <h3>The four poles. Each one multiplies a part of the error, every 10 ms.</h3>
-  <canvas id="poleFig" role="img" aria-label="Four bars that start at 1: to the right the error grows, to the left it shrinks"></canvas>
+  <h3>What the error is multiplied by, every 10 ms</h3>
+  <canvas id="poleFig" role="img" aria-label="A bar that starts at 1: to the right the error grows, to the left it shrinks"></canvas>
   <div class="now"><p id="polesNow" aria-live="polite"></p><div class="choice"><button id="polesOff">Motors off</button><button id="polesOn">Feedback</button></div></div>
 </div>
 <script>
