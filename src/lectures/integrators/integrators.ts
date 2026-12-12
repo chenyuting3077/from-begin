@@ -1,3 +1,5 @@
+import { solve } from '../../lib/linear';
+
 /** A state, or its derivative, as a plain vector. */
 export type Vec = number[];
 export type Dynamics = (x: Vec) => Vec;
@@ -19,26 +21,6 @@ const COLORS = { 1: '#e0662f', 2: '#4a8fe7', 4: '#1aa37a' };
 
 /** x plus a weighted sum of vectors. */
 const add = (x: Vec, ...terms: [number, Vec][]): Vec => x.map((v, i) => terms.reduce((sum, [c, y]) => sum + c * y[i], v));
-
-/** Solves A x = b by Gaussian elimination with partial pivoting. */
-function solve(A: Vec[], b: Vec): Vec {
-  const n = b.length, M = A.map((row, i) => [...row, b[i]]), x: Vec = Array(n);
-  for (let c = 0; c < n; c++) {
-    let p = c;
-    for (let i = c + 1; i < n; i++) if (abs(M[i][c]) > abs(M[p][c])) p = i;
-    [M[c], M[p]] = [M[p], M[c]];
-    for (let i = c + 1; i < n; i++) {
-      const k = M[i][c] / M[c][c];
-      for (let j = c; j <= n; j++) M[i][j] -= k * M[c][j];
-    }
-  }
-  for (let i = n - 1; i >= 0; i--) {
-    x[i] = M[i][n];
-    for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j];
-    x[i] /= M[i][i];
-  }
-  return x;
-}
 
 /** The Jacobian of r at x, by central differences. */
 function jacobian(r: (x: Vec) => Vec, x: Vec): Vec[] {

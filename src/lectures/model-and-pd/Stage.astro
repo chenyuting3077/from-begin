@@ -1,19 +1,14 @@
 ---
+import TorqueBars from '../../components/TorqueBars.astro';
 import './model-and-pd.css';
 ---
-<div class="view" id="view"><p id="msg">Loading MuJoCo…</p><button id="restart" hidden>Restart</button></div>
+<div class="view scene" id="view"><p id="msg">Loading MuJoCo…</p><button id="restart" hidden>Restart</button></div>
 <div class="charts" id="charts" hidden>
   <figure class="chart">
     <figcaption>Calf angle: <b id="gap"></b> from the target</figcaption>
     <canvas id="plot" role="img" aria-label="Calf joint angle over the last five seconds, with its target and its limit"></canvas>
   </figure>
-  <figure class="chart">
-    <figcaption>Motor torque, left leg</figcaption>
-    {['Thigh', 'Calf'].map(name => (
-      <div class="bar" id={name.toLowerCase()}><div><span>{name}</span><output /></div><span class="track"><i /></span></div>
-    ))}
-    <div class="ends"><span>−23.7 Nm</span><span>max 23.7 Nm</span></div>
-  </figure>
+  <TorqueBars />
 </div>
 <script>
   import './stage';

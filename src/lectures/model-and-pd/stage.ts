@@ -2,7 +2,8 @@
 import loadMujoco from '@mujoco/mujoco';
 import { $, input } from '../../lib/dom';
 import type { Point } from '../../lib/svg';
-import { WINDOW, drawAngle, drawTorque } from './charts';
+import { drawTorque } from '../../lib/torqueBars';
+import { WINDOW, drawAngle } from './charts';
 import { TARGET, TIMESTEP, robotXml, script } from './robot';
 import { createSim } from './simulation';
 import { createView } from './view';

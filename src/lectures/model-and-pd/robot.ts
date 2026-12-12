@@ -1,5 +1,5 @@
 /** The wheeled biped: its MJCF, its limits and the pose that the controller holds. */
-export const TIMESTEP = 0.005, CALF_LIMIT = -3.3, MAX_TORQUE = 23.7;
+export const TIMESTEP = 0.005, CALF_LIMIT = -3.3;
 /** Joint angles in actuator order: thigh, calf, wheel of the left leg, then of the right leg. */
 export const TARGET = [1.27, -2.127, 0, 1.27, -2.127, 0];
 

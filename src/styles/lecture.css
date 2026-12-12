@@ -33,10 +33,25 @@ header h1{margin-top:20px}
 .charts{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:12px}
 .chart{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .chart figcaption{font-size:14px;line-height:1.35;color:var(--mute)}
+/* 3D robot */
+.view.scene{background:radial-gradient(110% 80% at 50% 45%,#161a12 0%,#070807 60%,#000 100%)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:var(--mute)}
+.tag{position:absolute;left:0;top:0;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;padding:6px 10px;border-radius:99px;background:rgba(0,0,0,.75);border:1px solid var(--g);color:var(--g);pointer-events:none}
+.tag.com{border-color:#e8a33d;color:#e8a33d}
+.chart figcaption b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{margin-top:14px;font-size:14px;font-variant-numeric:tabular-nums}
+.bar div{display:flex;justify-content:space-between}
+.bar .track{display:block;position:relative;height:12px;margin-top:5px;background:#050505;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.bar .track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#666}
+.bar .track i{position:absolute;top:0;bottom:0;background:var(--g)}
+.bar.max .track i{background:#e8a33d}
+.bar.max output{color:#e8a33d}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
 .key{height:0;border-top:3px solid var(--c)}
 .key.dash{border-top-style:dashed}
 .slider{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
 .chart .slider{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:14px}
+.view .slider{position:absolute;right:18px;top:12px;width:min(260px,52%);z-index:1}
 main .slider{margin-top:14px;font-weight:700}
 input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--g)}
 #tip{position:fixed;z-index:5;pointer-events:none;background:#000;border:1px solid #444;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
