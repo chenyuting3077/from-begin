@@ -12,7 +12,6 @@ const FOOT = { x: -0.0346, y: [0.0894, -0.0918], z: -0.1936 };
 const SIDES = ['left', 'right'], GREEN = new THREE.Color(0x76b900), YELLOW = '#f9b500';
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
-/** A turn around an axis that goes through the point (x, y, z). */
 const turn = (axis: THREE.Vector3, angle: number, x: number, y: number, z: number) =>
   new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(axis, angle)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
 
@@ -26,7 +25,6 @@ export async function loadDuck(scene: THREE.Scene) {
   const file = await new GLTFLoader().loadAsync(link('/open-duck-mini/duck.glb')), meshes: THREE.Mesh[] = [];
   file.scene.traverse(o => { if (o instanceof THREE.Mesh) meshes.push(o); });
   for (const mesh of meshes) {
-    // nodes are named after their joint and colour
     const [, link, color] = mesh.name.match(/^(.*)_([0-9a-f]{6})$/)!;
     const material = new THREE.MeshStandardMaterial({ color: `#${color}`, roughness: 0.6, metalness: 0.1 });
     const part = new THREE.Mesh(toCreasedNormals(mesh.geometry, 0.6), material);
@@ -41,10 +39,8 @@ export async function loadDuck(scene: THREE.Scene) {
       base.position.set(body.x - COM.x, body.y, HEIGHT - COM.z);
       feet.forEach((foot, i) => {
         const side = i ? -1 : 1, x = foot.x - base.position.x, y = foot.y - base.position.y, z = foot.z - base.position.z;
-        // from the front: the roll joint turns the leg until it points at the ankle
         const rollY = side * ROLL_Y, across = FOOT.y[i] - rollY, dy = y - rollY, dz = z + ANKLE, down = Math.sqrt(dy ** 2 + dz ** 2 - across ** 2);
         const roll = Math.atan2(dz, dy) - Math.atan2(-down, across);
-        // from the side: two equal limbs, with the knee behind
         const dx = x - LEG_X, far = Math.min(Math.hypot(dx, down), 2 * LIMB), bend = Math.sqrt(LIMB ** 2 - far ** 2 / 4);
         const kneeX = dx / 2 - (bend * down) / far, kneeZ = -down / 2 - (bend * dx) / far;
         const thigh = Math.atan2(-kneeX, -kneeZ), shank = Math.atan2(kneeX - dx, kneeZ + down);
