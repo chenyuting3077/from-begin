@@ -1,0 +1,84 @@
+/* layout and typography of a lecture page */
+body{min-width:960px}
+h1,h2{font-weight:800;font-stretch:108%;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,3.6vw,44px)}
+h2{font-size:clamp(24px,2.6vw,32px)}
+h3{font-size:19px;margin:34px 0 0}
+p{margin:.8em 0 0;color:#d9d9d9}
+.mute{color:var(--mute);font-size:15px}
+ul,ol{margin:.8em 0 0;padding-left:1.2em;color:#d9d9d9}
+li+li{margin-top:.35em}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 52px var(--stage,52%);grid-template-rows:auto 1fr;padding:0 var(--edge)}
+.page.closed{grid-template-columns:minmax(0,1fr) 52px 0}
+.page.closed .stage{display:none}
+header,main{grid-column:1}
+header{grid-row:1}
+main{grid-row:2}
+header,main section{max-width:860px}
+.split{grid-column:2;grid-row:1/3;position:sticky;top:0;height:100vh;display:grid;place-items:center;cursor:col-resize;touch-action:none;border-radius:8px}
+.split::before,.split::after{content:"";grid-area:1/1;border-radius:9px}
+.split::before{width:1px;height:calc(100% - 40px);background:var(--line)}
+.split::after{width:5px;height:52px;background:#666}
+.split:focus-visible{outline:none}
+.split:hover::after,.split.drag::after,.split:focus-visible::after{background:var(--g)}
+header{padding-top:28px}
+header .home{font-size:15px;color:var(--mute);text-decoration:none}
+header .home:hover{color:var(--ink)}
+header h1{margin-top:20px}
+.stage{container-type:inline-size;grid-column:3;grid-row:1/3;position:sticky;top:0;height:100vh;padding:20px 0;display:flex;flex-direction:column;gap:12px}
+.view{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2)}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.view h3{position:absolute;left:18px;top:14px;margin:0;font-size:15px;font-weight:400;line-height:1.4;color:var(--mute);z-index:1}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:12px}
+.chart{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.chart figcaption{font-size:14px;line-height:1.35;color:var(--mute)}
+.key{height:0;border-top:3px solid var(--c)}
+.key.dash{border-top-style:dashed}
+.slider{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+.chart .slider{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:14px}
+main .slider{margin-top:14px;font-weight:700}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--g)}
+#tip{position:fixed;z-index:5;pointer-events:none;background:#000;border:1px solid #444;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+#tip div{display:grid;grid-template-columns:18px auto 1fr;gap:8px;align-items:center}
+#tip b{text-align:right}
+#tip span{color:var(--mute)}
+main section{padding:clamp(48px,9vh,90px) 0}
+main section:last-of-type{min-height:80vh}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+thead th{color:var(--mute);font-weight:400}
+tbody th{white-space:nowrap}
+td.num,th.num{text-align:right}
+th .key{display:inline-block;width:24px;margin-right:9px;vertical-align:4px}
+pre{margin:20px 0 0;background:var(--bg2);border:1px solid var(--line);padding:14px 16px;border-radius:12px;overflow-x:auto;font-size:14px;line-height:1.6}
+code{font-size:.92em}
+details{margin-top:1em}
+summary{cursor:pointer;color:var(--mute);font-size:15px}
+summary:hover{color:var(--ink)}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:10px;cursor:pointer}
+button:hover{border-color:#555}
+.flow{display:block;width:100%;margin-top:22px}
+.flow rect{fill:var(--bg2);stroke:#555}
+.flow text{font:600 15px "Archivo",system-ui;fill:#fff;text-anchor:middle}
+.flow .small{font-size:13px;font-weight:400;fill:#a3a3a3}
+.flow .g{fill:var(--g);font-weight:700}
+.flow .int{stroke:var(--g);stroke-width:2.5}
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px 18px 18px;border:1px solid var(--line);border-radius:16px;background:var(--bg2)}
+.panel h3{margin:0;font-size:15px;font-weight:400;line-height:1.4;color:var(--mute)}
+.panel .flow{flex:1;min-height:0;margin:0}
+.panel table{margin:0}
+.panel td,.panel th{padding:4px 8px;font-size:14px}
+.panel tbody th{font-weight:400;color:var(--mute)}
+.now{display:flex;gap:16px;align-items:center;min-height:76px}
+.now button{flex:none;background:#1c1c1c}
+.now p{margin:0;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+.sub{padding-top:56px;min-height:80vh}
+footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}
+footer p{max-width:70ch}
+/* formulas: aligned with the text, not centred */
+.katex{font-size:1.12em;white-space:nowrap}.katex-html{white-space:nowrap}
+.katex-display{margin:.8em 0 0;padding:2px 0;text-align:left;overflow-x:auto;overflow-y:hidden;color:var(--ink)}
+.katex-display>.katex{text-align:left;font-size:20px}
+.view h3 .katex{font-size:20px;color:#fff}
+table.wide-first th{width:38%}
+caption{text-align:left}

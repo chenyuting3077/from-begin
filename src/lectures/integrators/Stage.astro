@@ -1,0 +1,42 @@
+---
+import katex from 'katex';
+import Slider from '../../components/Slider.astro';
+import './integrators.css';
+---
+<div class="view" id="view">
+  <h3 id="title"></h3>
+  <h3 id="testTitle" hidden set:html={katex.renderToString('\\dot{x} = -x')} />
+  <canvas id="main" role="img"></canvas>
+  <button id="restart">Restart</button>
+  <Slider id="odt" rowId="oneRow" min={0} max={5} value={3} hidden />
+</div>
+<div class="charts" id="charts">
+  <figure class="chart" id="energyBox">
+    <figcaption>Energy error, E − E₀ (J)</figcaption>
+    <canvas id="energy" role="img" aria-label="Energy error of each integrator over time"></canvas>
+  </figure>
+  <figure class="chart">
+    <figcaption id="methodsTitle"></figcaption>
+    <div id="methods"></div>
+    <Slider id="dt" rowId="dtRow" min={0} max={6} value={3} />
+    <Slider id="sdt" rowId="sdtRow" min={0.2} max={10} step={0.1} value={2.4} hidden />
+  </figure>
+</div>
+<div class="panel" id="springPanel" hidden>
+  <h3>One Backward Euler step of a block on a spring</h3>
+  <svg class="flow" id="guessFig" viewBox="0 0 540 336" role="img" aria-label="Top: a block on a spring, at the start and in the guessed state. Below, on the same position axis: the same states as points, with velocity as height"></svg>
+  <div class="now"><button id="guessNext"></button><p id="guessNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="tangentPanel" hidden>
+  <h3>Residual r against the guess</h3>
+  <svg class="flow" id="newtonFig" viewBox="0 0 540 420" role="img" aria-label="Residual as a function of the guess. The tangent at the current guess crosses zero at the next guess"></svg>
+  <table>
+    <thead><tr><th></th><th class="num">Guess</th><th class="num">Residual</th></tr></thead>
+    <tbody id="newtonRows"></tbody>
+  </table>
+  <div class="now"><button id="newtonNext"></button></div>
+</div>
+<script>
+  import './newton';
+  import './stage';
+</script>

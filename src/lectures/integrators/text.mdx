@@ -1,0 +1,393 @@
+import MethodTable from './MethodTable.astro';
+import ForceChain from './ForceChain.astro';
+import Section from '../../components/Section.astro';
+import Slider from '../../components/Slider.astro';
+import Svg from '../../components/Svg.astro';
+import { explicitSteps, implicitSteps, phasePlane, tangents } from './figures';
+import { METHODS } from './integrators';
+import { energyError } from './systems';
+
+export const costRows = METHODS.map((m, i) => [i, m.order, m.cost]);
+export const errorRows = METHODS.map((m, i) => [i, ...[0.001, 0.01, 0.1].map(h => energyError(m, h))]);
+
+<Section step={0}>
+
+## 1. Why integrate?
+
+Forces determine acceleration, but a simulator needs position. Integration fills the gap, twice:
+
+<ForceChain />
+
+A falling ball has a **closed-form solution**: one formula gives its position at any time. A robot does not, because its acceleration changes with pose, contacts and motor torques. So we take small steps: **numerical integration**.
+
+### Area is distance
+
+On a speed plot, area is distance. Stepping replaces it with rectangles: each step keeps its initial speed.
+
+<Slider id="bdt" min={0} max={3} value={2} />
+
+The ball speeds up during the step, so each rectangle misses a triangle. **The missing area is the integration error.** Smaller steps miss less, but cost more.
+
+### From the ball to any robot
+
+| | Falling ball | Robot |
+| --- | --- | --- |
+| **State** $x$ | distance, speed | positions, velocities |
+| **Derivative** $\dot{x} = f(x)$ | speed, gravitational acceleration | velocities, accelerations |
+| **One step,** $x_k$ to $x_{k+1}$ | one rectangle | one `mj_step` call |
+
+$\dot{x} = f(x)$ is an **ordinary differential equation** (ODE). The **derivative** is the rate of change of the state, the slope of its curve over time. The rectangle rule becomes:
+
+$$
+x_{k+1} = x_k + \Delta t\,f(x_k)
+$$
+
+New state = old state + timestep × derivative. This is **Forward Euler**, the simplest **integrator**.
+
+</Section>
+
+<Section step={1}>
+
+## 2. Six integrators
+
+They differ in one choice: **where the step evaluates the derivative**.
+
+### Explicit methods
+
+Compute the next state directly. Cheap, but with a **stability limit** on the step size.
+
+<MethodTable wideFirst head={['Method', 'Where it evaluates the derivative']} rows={[
+  [0, 'Start'],
+  [1, 'Middle, found with a half step'],
+  [2, 'Average of start, middle (twice) and end'],
+]} />
+
+### Implicit methods
+
+The derivative depends on the unknown next state, so each step solves an equation. Expensive, but stable at larger steps.
+
+<MethodTable wideFirst head={['Method', 'Where it evaluates the derivative']} rows={[
+  [3, 'End'],
+  [4, 'Halfway to the next state'],
+  [5, 'Average of start, middle and end'],
+]} />
+
+### Strengths and weaknesses
+
+<MethodTable head={['Method', 'Strength', 'Weakness']} rows={[
+  [0, 'Simplest', 'Inaccurate, gains energy'],
+  [1, 'Accurate for its cost', 'Energy drifts'],
+  [2, 'Very accurate', 'Diverges at large steps'],
+  [3, 'Strongest damping', 'Inaccurate, loses energy'],
+  [4, 'No clear energy drift', 'Rings at large steps'],
+  [5, 'Most accurate here', 'Most work per step'],
+]} />
+
+### Try it
+
+All six run on $\dot{x} = -x$. The grey line is the exact solution. Increase $\Delta t$: the explicit methods diverge, the implicit ones still decay.
+
+Next: how each family works (sections 3 and 4), then examples (5 to 8).
+
+</Section>
+
+<Section step={2}>
+
+## 3. How explicit methods work
+
+### Why use more than one derivative?
+
+Forward Euler keeps the initial derivative, but the derivative changes during the step. Smaller steps help slowly: ten times the accuracy costs ten times the steps.
+
+**Runge-Kutta** methods evaluate the derivative at more points within the step instead. One step of $\dot{x} = x$ with $\Delta t = 1$:
+
+<Svg figure={explicitSteps} />
+
+White dots are the **stages**, with the derivative at each. Later stages lie off the grey curve because the method uses **estimated states**; it does not know the exact solution.
+
+A stage costs one evaluation of $f$, but **the error falls much faster than the cost rises**.
+
+### Forward Euler
+
+$$
+x_{k+1} = x_k + \Delta t\,f(x_k)
+$$
+
+One stage. First order (see section 6).
+
+### Explicit midpoint (RK2)
+
+$$
+x_m = x_k + \tfrac{1}{2}\Delta t\,f(x_k),\quad x_{k+1} = x_k + \Delta t\,f(x_m)
+$$
+
+Two stages: a half step, then a full step with the derivative found there. Second order.
+
+### RK4
+
+$$
+k_1 = f(x_k),\quad k_2 = f\!\left(x_k + \tfrac{1}{2}\Delta t\,k_1\right)
+$$
+
+$$
+k_3 = f\!\left(x_k + \tfrac{1}{2}\Delta t\,k_2\right),\quad k_4 = f(x_k + \Delta t\,k_3)
+$$
+
+$$
+x_{k+1} = x_k + \frac{\Delta t}{6}(k_1 + 2k_2 + 2k_3 + k_4)
+$$
+
+Weighted average of four stages. Fourth order.
+
+</Section>
+
+<Section step={3}>
+
+## 4. How implicit methods work
+
+### Why use the derivative at the end?
+
+Explicit methods extrapolate from the current state. With fast dynamics, the current derivative is wrong before the step ends. Take $\dot{x} = -3x$ with $\Delta t = 1$:
+
+<Svg figure={implicitSteps} />
+
+**Forward Euler** follows the initial derivative past zero to −2. The next step overshoots even more.
+
+**Backward Euler** only accepts a point whose own derivative leads back to the start. Below zero the derivative is positive, so it cannot overshoot. It is not accurate (0.25, exact 0.05), but it is stable.
+
+More stages do not fix this. Section 7 shows the limits.
+
+### The equation to solve
+
+In Backward Euler, $x_{k+1}$ is on both sides:
+
+$$
+x_{k+1} = x_k + \Delta t\,f(x_{k+1})
+$$
+
+Move everything to one side. The **residual** $r$ is zero when $x_{k+1}$ is correct.
+
+### Backward Euler
+
+$$
+r = x_k + \Delta t\,f(x_{k+1}) - x_{k+1}
+$$
+
+### Implicit midpoint
+
+$$
+r = x_k + \Delta t\,f\!\left(\frac{x_k + x_{k+1}}{2}\right) - x_{k+1}
+$$
+
+### Hermite-Simpson
+
+$$
+x_m = \frac{x_k + x_{k+1}}{2} + \frac{\Delta t}{8}(f_k - f_{k+1})
+$$
+
+$$
+r = x_k + \frac{\Delta t}{6}(f_k + 4f(x_m) + f_{k+1}) - x_{k+1}
+$$
+
+Here $f_k = f(x_k)$. A cubic gives the midpoint, then Simpson’s rule averages the derivatives. This is equivalent to the three-stage Lobatto IIIA method.
+
+<Section step={8} sub>
+
+### Solving with Newton’s method
+
+Backward Euler needs the derivative at the end point, but the end point is unknown. Newton’s method guesses it, then corrects the guess.
+
+Example: a block on a spring starts at $x = 1$, at rest. Take one step of 0.5&nbsp;s. The state is $(x, v)$ and its derivative is $(v, -x)$.
+
+<div id="newtonSteps">
+
+1. **Guess** that the end point is the start.
+2. **Check**: step from the start, using the derivative at the guess. The residual $r$ is the landing point minus the guess.
+3. **Correct**: move the guess to make $r$ zero. The Jacobian $J$, how $r$ changes with the guess, gives the move.
+4. **Check again**: the step lands on the guess, so $r = 0$. This is the end point.
+
+</div>
+
+</Section>
+
+<Section step={9} sub>
+
+### Why the correction works
+
+With a single number, $J$ is just the slope of $r$. Newton’s method follows the tangent to $r = 0$. That is the next guess.
+
+Example: one Backward Euler step of $\dot{x} = -3x^3$ from $x = 1$ with $\Delta t = 1$:
+
+$$
+r = 1 - 3x_{k+1}^3 - x_{k+1}
+$$
+
+The curve bends, so the tangent misses zero by a little and the steps repeat. Close to the solution, the residual shrinks faster at every step: **quadratic convergence**. For the spring, $r$ is linear, so one correction is exact.
+
+### For a robot
+
+A robot is nonlinear and its state is a vector, so $J$ is a matrix. Repeat steps 2 and 3 until $r$ is below a tolerance, usually a few times.
+
+In symbols, with $J = \partial r/\partial x_{k+1}$, step 3 is:
+
+$$
+x_{k+1} \leftarrow x_{k+1} - \left(\frac{\partial r}{\partial x_{k+1}}\right)^{-1} r
+$$
+
+Each iteration needs the residual, the Jacobian and a linear solve. This is why implicit steps are expensive. CasADi derives $J$ symbolically.
+
+</Section>
+</Section>
+
+<Section step={4}>
+
+## 5. Example: energy of a double pendulum
+
+A robot has no closed-form solution to compare with. Check **energy** instead: without friction or motors, mechanical energy is conserved.
+
+### Test system: a double pendulum
+
+Two 1 kg point masses on massless 1 m rods, like a two-link arm without motors. Its state:
+
+$$
+x = [\theta_1,\dot{\theta}_1,\theta_2,\dot{\theta}_2]
+$$
+
+Energy must stay at 48.4 J, so **any change is numerical error**. The system is also chaotic: tiny errors separate the trajectories. Compare energies, not positions.
+
+<details>
+<summary>Equations of motion</summary>
+
+```text
+c, s = cos(θ1 - θ2), sin(θ1 - θ2)
+den  = m1 + m2 s²
+
+θ1'' = ( m2 g sin(θ2) c
+         - m2 s (L1 c θ1'² + L2 θ2'²)
+         - (m1 + m2) g sin(θ1) ) / (L1 den)
+
+θ2'' = ( (m1 + m2) (L1 θ1'² s - g sin(θ2)
+                    + g sin(θ1) c)
+         + m2 L2 θ2'² s c ) / (L2 den)
+```
+
+</details>
+
+### Energy behaviour
+
+- **Forward Euler gains energy.** At 10 ms, it more than doubles in 30 s.
+- **Backward Euler loses energy.** At 10 ms, the pendulum is almost at rest after 100 s. This **numerical damping** makes a robot look easier to control than it is: stable does not mean accurate.
+- **The other four stay close to zero** at small timesteps. Switch off both Euler methods to see their errors.
+
+### Why Euler drifts
+
+For the block on a spring, plot velocity against position: the **phase plane**. The exact orbit is a circle, and energy is half the radius squared. One step:
+
+<Svg figure={tangents} />
+
+- **Forward Euler** moves along the tangent at the start. A tangent leaves the circle, so the step lands outside. Each step multiplies the energy by $1 + \Delta t^2$.
+- **Backward Euler** looks for an end point whose own tangent passes through the start. Seen from that end point, the start is the one outside, so the step lands inside. Each step divides the energy by $1 + \Delta t^2$.
+
+Every step errs in the same direction, so the error accumulates: this is **energy drift**. After 27 steps with $\Delta t = 0.2$:
+
+<Svg figure={phasePlane} class="spiral" />
+
+Implicit midpoint errs to neither side here, so it stays on the circle.
+
+### Long-term energy drift
+
+Over a long run, what matters is how the error grows:
+
+- **Drift**: it keeps growing in one direction.
+- **Oscillation**: it rises and falls, but stays near zero.
+
+{/* Precomputed: simulating 1000 s of the double pendulum takes too long for every build. */}
+
+<MethodTable numeric caption="Maximum energy error at 10 ms (J)" head={['Method', '10 s', '100 s', '1000 s']} rows={[
+  [1, 0.24, 1.1, 13],
+  [2, 9.3e-4, 0.014, 0.14],
+  [4, 0.13, 0.15, 0.22],
+  [5, 5.9e-4, 7.7e-4, 8.7e-4],
+]} />
+
+The two explicit methods drift. The two implicit ones show no clear drift. Both are **time-reversible**: one step forward and one step back return to the start.
+
+Implicit midpoint is also **symplectic** when the state holds positions and momenta: it preserves area in the phase plane, and at small steps its energy error oscillates. With velocities in the state, as here, this is not exact.
+
+</Section>
+
+<Section step={5}>
+
+## 6. Example: order of accuracy
+
+A method has order $p$ if its **global error** scales as $O(\Delta t^p)$: a line of slope $p$ on a log-log plot. Halving $\Delta t$ divides a first-order error by 2 and a fourth-order error by 16.
+
+<MethodTable head={['Method', 'Order', 'Cost per step']} rows={costRows} />
+
+At the same order, the implicit method is more accurate here. The two Euler methods tie at small steps.
+
+<MethodTable numeric caption="Maximum energy error over 2 s (J)" head={['Method', '1 ms', '10 ms', '100 ms']} rows={errorRows} />
+
+</Section>
+
+<Section step={6}>
+
+## 7. Example: stiffness
+
+A robot walks slowly, but the contact force at its foot changes very fast. A system that mixes slow and very fast changes is **stiff**.
+
+The figure shows only a fast part. $x$ should drop to zero and stay there:
+
+$$
+\dot{x} = -1000x
+$$
+
+Drag $\Delta t$ under the figure:
+
+- **Forward Euler** jumps past zero when the step is large. If each jump lands farther away, the simulation **diverges**.
+- **Backward Euler** never jumps past zero, at any step size.
+- **Implicit midpoint** can jump past zero too, but always lands closer. It **rings**.
+
+So explicit methods need tiny steps for the whole simulation, even if you only care about the slow part.
+
+### Three kinds of stability
+
+**Stable** means that the simulation does not diverge. From weakest to strongest:
+
+- **Conditionally stable**: stable only when $\Delta t$ is small. The explicit methods.
+- **A-stable**: stable at any $\Delta t$. The implicit methods.
+- **L-stable**: A-stable, and one very large step takes $x$ almost to zero. Only Backward Euler.
+
+A- and L-stability are defined for linear systems that decay, like this one. A robot is nonlinear, so they are not a guarantee.
+
+### In MuJoCo
+
+- `Euler` (default) is **semi-implicit**: it updates velocity first, then position with the new velocity.
+- `implicit` and `implicitfast` are **implicit in velocity** only: one linear solve per step, no Newton iterations.
+- `RK4` is the method above.
+
+</Section>
+
+<Section step={7}>
+
+## 8. Example: cart-pole
+
+An integrator only needs $\dot{x} = f(x)$, so the same six run on any system. Here: a 1 kg cart with a 0.1 kg point mass on a 1 m pole, released 0.1 rad from upright, without friction or control.
+
+### Implementation notes
+
+- A NumPy row is a view, so copy the initial state:
+
+  ```python
+  X[0] = x0.copy()
+  ```
+
+- CasADi returns shape (4, 1). Flatten it before storing:
+
+  ```python
+  np.asarray(v, dtype=float).reshape(-1)
+  ```
+
+- Build the CasADi function once, outside the time loop.
+
+</Section>

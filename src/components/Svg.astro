@@ -1,0 +1,6 @@
+---
+import type { Figure } from '../lib/svg';
+interface Props { figure: Figure; class?: string }
+const { figure, class: name = 'flow' } = Astro.props;
+---
+<svg class={name} viewBox={figure.viewBox} role="img" aria-label={figure.label} set:html={figure.body} />

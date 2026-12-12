@@ -1,0 +1,18 @@
+/* figures of the integrators lecture */
+#oneRow{position:absolute;right:18px;top:12px;width:min(260px,52%);z-index:1}
+#oneRow[hidden]{display:none}
+#restart{position:absolute;right:12px;top:12px;z-index:1}
+#energy{display:block;width:100%;height:206px;margin-top:6px}
+#methods button{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;width:100%;min-height:31px;padding:0 6px;border:0;border-radius:6px;background:none;font-size:14px;text-align:left}
+.charts.one{grid-template-columns:1fr}
+.one #methods{columns:2 250px;column-gap:28px}
+#methods output span{display:inline-block;width:66px;text-align:right}
+#methods button:hover{background:#1c1c1c}
+#methods button[aria-pressed=false]{opacity:.38}
+#methods output{color:var(--mute);font-variant-numeric:tabular-nums}
+@container (max-width:540px){.charts{grid-template-columns:1fr}#energy{height:120px}}
+.spiral{display:block;width:100%;max-width:420px;margin:22px auto 0}
+.spiral text{font:13px "Archivo",system-ui;fill:#d9d9d9}
+#newtonSteps li{color:var(--mute)}
+#newtonSteps li.on{color:var(--ink)}
+#newtonSteps li.on::marker{color:var(--g);font-weight:700}

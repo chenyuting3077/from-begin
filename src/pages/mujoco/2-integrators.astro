@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/integrators/Stage.astro';
+import Text from '../../lectures/integrators/text.mdx';
+---
+<Lecture title="Numerical integrators: six ways to take a time step" lead="A simulator advances in discrete timesteps. The integrator decides how. Compare six of them live.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from lecture 2 of the <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture2">NTUT MuJoCo course</a>, which provides the test systems and the six methods. Sections 1 and 2, the figures in the text and section 7 are additions. This page approximates the Newton Jacobian with central differences.
+  </Fragment>
+</Lecture>

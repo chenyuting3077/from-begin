@@ -1,0 +1,23 @@
+---
+import { num } from '../../lib/format';
+import { METHODS } from './integrators';
+/** A table with one integrator per row. Each row starts with the index of its method. */
+interface Props { head: string[]; rows: (string | number)[][]; numeric?: boolean; wideFirst?: boolean; caption?: string }
+const { head, rows, numeric, wideFirst, caption } = Astro.props;
+const cell = { num: numeric };
+---
+<table class:list={{ 'wide-first': wideFirst }}>
+  {caption && <caption class="mute">{caption}</caption>}
+  <thead><tr>{head.map((h, i) => <th class:list={i ? cell : undefined}>{h}</th>)}</tr></thead>
+  <tbody>
+    {rows.map(([i, ...cells]) => {
+      const m = METHODS[+i];
+      return (
+        <tr>
+          <th><span class:list={['key', { dash: m.implicit }]} style={`--c:${m.color}`} />{m.name}</th>
+          {cells.map(c => <td class:list={cell}>{numeric ? num(+c) : c}</td>)}
+        </tr>
+      );
+    })}
+  </tbody>
+</table>

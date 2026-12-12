@@ -1,0 +1,7 @@
+---
+/** A part of the text. Scrolling to it shows figure `step` in the panel. */
+interface Props { step: number; sub?: boolean }
+const { step, sub } = Astro.props;
+const Tag = sub ? 'div' : 'section';
+---
+<Tag data-step={step} class:list={{ sub }}><slot /></Tag>

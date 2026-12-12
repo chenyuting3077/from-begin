@@ -1,0 +1,5 @@
+---
+interface Props { id: string; min: number; max: number; step?: number; value: number; rowId?: string; hidden?: boolean }
+const { id, min, max, step = 1, value, rowId, hidden } = Astro.props;
+---
+<label class="slider" id={rowId} hidden={hidden}>Δt <input id={id} type="range" min={min} max={max} step={step} value={value} /><output id={`${id}v`}></output></label>

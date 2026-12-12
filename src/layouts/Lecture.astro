@@ -1,0 +1,25 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/lecture.css';
+import Base from './Base.astro';
+interface Props { title: string; lead: string }
+const { title, lead } = Astro.props;
+---
+<Base title={title}>
+  <div class="page">
+    <header>
+      <a class="home" href="/">← From Begin</a>
+      <h1>{title}</h1>
+      <p>{lead}</p>
+    </header>
+    <div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the figure panel" aria-valuemin="0" aria-valuemax="72" title="Drag to resize. Double-click to reset."></div>
+    <div class="stage"><slot name="stage" /></div>
+    <main><slot /></main>
+  </div>
+  <div id="tip" hidden></div>
+  <footer><p class="mute"><slot name="credit" /></p></footer>
+</Base>
+<script>
+  import { setUpDivider } from '../lib/divider';
+  setUpDivider();
+</script>
