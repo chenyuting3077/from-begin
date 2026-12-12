@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: does MuJoCo WASM reproduce the lecture 1 PD numbers of issue #1, and do kp and kd visibly do different things? -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原型：MuJoCo WASM 與 PD</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--bg2:#111;--line:#2a2a2a;--mute:#a3a3a3;--g:#76b900}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:1100px;padding:20px 16px 60px;background:var(--bg);color:#fff;font:16px/1.6 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}p{margin:.3em 0}.mute{color:var(--mute);font-size:14px}
+canvas{display:block;width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;margin-top:12px}
+.state{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.state div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--mute)}
+.state b{display:block;color:#fff;font-size:19px;font-variant-numeric:tabular-nums}.state .hit{border-color:var(--g)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{font:inherit;font-size:15px;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:#fff;cursor:pointer}
+button[aria-pressed=true],button.next{border-color:var(--g);color:var(--g)}
+label{display:flex;gap:10px;align-items:center;flex:1 1 300px;font-variant-numeric:tabular-nums}input{flex:1;accent-color:var(--g)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--mute);font-weight:400}
+.ok{color:var(--g)}.bad{color:#ff6b6b}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>原型：瀏覽器裡的 MuJoCo 跑得出課程第 1 講的數字嗎？</h1>
+<p class="mute">要回答兩件事：(1) 下方對照表是否一致；(2) 拉 <code>kp</code>、<code>kd</code> 時，看不看得出兩者的作用不同。用完即丟，見 issue #1。</p>
+<p id="load">載入 MuJoCo WASM…</p>
+
+<div class="two"><canvas id="view" height="300"></canvas><canvas id="plot" height="300"></canvas></div>
+<div class="state" id="state"></div>
+
+<h2>自由操作</h2>
+<div class="row"><label>kp <input id="kp" type="range" min="0" max="200" step="1"><output id="kpv"></output></label>
+<label>kd <input id="kd" type="range" min="0" max="3" step="0.1"><output id="kdv"></output></label></div>
+<div class="row"><button data-act="play">播放 / 暫停</button><button data-act="adv">前進 0.1 秒</button><button data-act="restart">重來（保留增益）</button><button data-act="release">放開機身</button></div>
+
+<h2>情境</h2>
+<div class="row" id="tabs"></div>
+<p id="story"></p>
+<div class="row" id="steps"></div>
+
+<h2>對照表：WASM 與 Python MuJoCo 3.14.0</h2>
+<p class="mute">小腿關節，跑 10 秒。每格是「WASM 量到的 / issue 裡的參考值」。</p>
+<div class="scroll"><table id="ref"></table></div>
+
+<script type="module">
+// ---------- simulation module: no DOM ----------
+// Masses, inertias, sizes and joint limits are from pineapple_v0 in github.com/morrisx28/mujoco_course (53f7390).
+const leg = (s, y, thighI, calfI, wheelI, quats) => `
+<body name="${s}_thigh_link" pos="-0.0341458 ${y*.085} 0.0485">
+ <inertial ${thighI}/><joint name="${s}_thigh_joint" range="0 2.1"/>
+ <geom type="box" size="0.04 0.0175 0.125" pos="0 ${y*.0175} -0.104"/>
+ <body name="${s}_calf_link" pos="6.23304e-05 ${y*.0383} -0.18">
+  <inertial ${calfI}/><joint name="${s}_calf_joint" range="-3.3 0"/>
+  <geom type="box" size="0.025 0.0118 0.065" pos="0 ${y*.0118} -0.04"/>
+  <geom type="cylinder" size="0.03 0.015" pos="0 ${y*.00255} -0.18" quat="0.707388 ${-y*.706825} 0 0"/>
+  <body name="${s}_wheel_link" pos="0 ${y*.04255} -0.18">
+   <inertial ${wheelI}/><joint name="${s}_wheel_joint" actuatorfrcrange="-3.69 3.69"/>
+   <geom type="cylinder" size="0.07 0.0115" pos="0 ${-y*.01} 0" quat="0.707388 ${-y*.706825} 0 0" priority="1" condim="6" friction="0.8 0.02 0.01"/>
+  </body></body></body>`;
+const R = leg('R', -1,
+ 'pos="-0.00116866 -0.0168014 -0.141575" quat="0.694626 -0.0171555 0.0223094 0.71882" mass="0.79" diaginertia="0.00401836 0.00364268 0.00052296"',
+ 'pos="-0.0001318 -0.0152534 -0.11185" quat="0.706227 -0.0114844 0.0119533 0.707791" mass="0.624823" diaginertia="0.00520652 0.00517913 0.000193779"',
+ 'pos="-6.2331e-05 0.00898741 -1.05886e-08" quat="0.707107 0 0 0.707107" mass="0.3" diaginertia="0.000934 0.00048 0.00048"');
+const L = leg('L', 1,
+ 'pos="-0.00111964 0.0168014 -0.141576" quat="0.71882 0.0223094 -0.0171555 0.694626" mass="0.79" diaginertia="0.00401836 0.00364268 0.00052296"',
+ 'pos="-9.65115e-05 0.0152581 -0.111914" quat="0.707119 0.0120204 -0.0115411 0.706899" mass="0.624823" diaginertia="0.00521172 0.00518528 0.000193726"',
+ 'pos="-8.11407e-10 -0.00898741 2.81785e-10" quat="0.707107 0 0 0.707107" mass="0.3" diaginertia="0.000934 0.00048 0.00048"');
+const each = f => ['L', 'R'].flatMap(s => ['thigh', 'calf', 'wheel'].map(p => f(`${s}_${p}`, p))).join('');
+const xml = free => `<mujoco><compiler angle="radian" autolimits="true"/>
+<option cone="elliptic" impratio="100" timestep="0.005"/>
+<default><geom friction="0.4" margin="0.001" condim="1"/><joint axis="0 1 0" damping="0.1" armature="0.01" frictionloss="0.2"/></default>
+<worldbody><geom name="floor" type="plane" size="0 0 0.05" friction="1 0.005 0.0001" margin="0" condim="3"/>
+<body name="base_link" pos="0 -0.0762001 0.8">${free ? '<freejoint/>' : ''}
+ <inertial pos="-0.03497 7.1375E-05 0.055169" mass="2.327" diaginertia="0.010702 0.010715 0.014614"/>
+ <geom type="box" size="0.1085 0.082 0.07" pos="-0.036 0 0.058"/>
+ <body name="battery"><inertial pos="-0.0775 -1.96e-05 0.055503" mass="0.68" diaginertia="0.001214 0.000415 0.000978"/></body>
+ ${R}${L}</body></worldbody>
+<actuator>${each((n, p) => `<motor name="${n}" joint="${n}_joint" ctrlrange="${p === 'wheel' ? '-15 15' : '-23.7 23.7'}"/>`)}</actuator>
+<sensor>${each(n => `<jointpos joint="${n}_joint"/>`)}${each(n => `<jointvel joint="${n}_joint"/>`)}</sensor></mujoco>`;
+
+const DT = 0.005, TARGET = [1.27, -2.127, 0, 1.27, -2.127, 0], CALF = 1;
+
+function createSim(mj) {
+  const models = { false: mj.MjModel.from_xml_string(xml(false)), true: mj.MjModel.from_xml_string(xml(true)) };
+  let free = false, d = new mj.MjData(models.false), n = 0, kp = 10, kd = 0.1, cmd = new Array(6).fill(0);
+  const swap = (toFree, keep) => {
+    const q = [...d.qpos], v = [...d.qvel], from = free;
+    d.delete(); d = new mj.MjData(models[toFree]); free = toFree;
+    if (keep) {
+      for (let i = 0; i < 6; i++) { d.qpos[i + (toFree ? 7 : 0)] = q[i + (from ? 7 : 0)]; d.qvel[i + (toFree ? 6 : 0)] = v[i + (from ? 6 : 0)]; }
+      mj.mj_forward(models[toFree], d);
+    }
+  };
+  return {
+    setGains(p, k) { kp = p; kd = k; },
+    restart(startFree = false) { swap(startFree, false); n = 0; cmd.fill(0); mj.mj_forward(models[free], d); },
+    release() { if (!free) swap(true, true); },
+    step() {
+      const s = d.sensordata, u = d.ctrl;
+      for (let i = 0; i < 6; i++) u[i] = cmd[i] = kp * (TARGET[i] - s[i]) - kd * s[6 + i];
+      mj.mj_step(models[free], d); n++;
+    },
+    get state() {
+      const s = d.sensordata, x = d.xpos, M = d.xmat;
+      return { t: n * DT, kp, kd, free, thigh: s[0], calf: s[1], cmd: [...cmd], force: [...d.actuator_force], contacts: d.ncon,
+        tilt: Math.acos(Math.max(-1, Math.min(1, M[9 + 8]))), pitch: Math.atan2(M[9 + 2], M[9 + 8]),
+        pts: [1, 6, 7, 8].map(b => [x[3 * b], x[3 * b + 2]]) };
+    },
+    dispose() { d.delete(); models.false.delete(); models.true.delete(); }
+  };
+}
+
+function measure(mj, kp, kd, free = false, T = 10) {
+  const sim = createSim(mj), a = []; let touch = null, tip = null;
+  sim.restart(free); sim.setGains(kp, kd);
+  for (let i = 0; i < Math.round(T / DT); i++) {
+    sim.step(); const s = sim.state; a.push(s.calf);
+    if (touch === null && s.contacts) touch = i * DT;
+    if (tip === null && s.tilt > 1) tip = i * DT;
+  }
+  sim.dispose();
+  const tail = a.slice(-200), mean = tail.reduce((x, y) => x + y) / 200, end = a.at(-1), tg = TARGET[CALF];
+  let k = a.length; while (k && Math.abs(a[k - 1] - end) < 0.05) k--;
+  return { err: mean - tg, osc: Math.sqrt(tail.reduce((x, y) => x + (y - mean) ** 2, 0) / 200), over: Math.max(...a.map(q => tg - q)), settle: k * DT, touch, tip };
+}
+
+// ---------- page ----------
+const $ = id => document.getElementById(id), f = (x, n = 2) => x.toFixed(n);
+const t0 = performance.now();
+const { default: load } = await import('https://cdn.jsdelivr.net/npm/@mujoco/mujoco@4.1.0/mujoco.js').catch(e => { $('load').textContent = '載入失敗：' + e; throw e; });
+const mj = await load(), tLoad = performance.now() - t0;
+const sim = createSim(mj); sim.restart();
+
+const REF = [[10, .1, .096, 1.20, .90], [10, 1, .096, null, .39], [40, .1, .023, 1.37, 7.33], [40, 1, .023, .18, .20], [200, .1, 'osc', 1.37, 'never']];
+const t1 = performance.now(); let allOk = true;
+const cell = (ok, got, want) => { allOk &&= ok; return `<td class="${ok ? 'ok' : 'bad'}">${got} / ${want}</td>`; };
+$('ref').innerHTML = '<tr><th>kp</th><th>kd</th><th>最後誤差 rad</th><th>衝過頭 rad</th><th>穩定時間 s</th></tr>' + REF.map(([kp, kd, e, o, s]) => {
+  const r = measure(mj, kp, kd), sw = r.osc > .1;
+  return `<tr><td>${kp}</td><td>${kd}</td>` + (e === 'osc' ? cell(sw, sw ? '還在晃' : f(r.err, 3), '還在晃') : cell(!sw && Math.abs(r.err - e) < .01, f(r.err, 3), f(e, 3)))
+    + (o === null ? cell(r.over <= 0, r.over <= 0 ? '無' : f(r.over), '無') : cell(Math.abs(r.over - o) < .05, f(r.over), f(o)))
+    + (s === 'never' ? cell(sw, sw ? '沒穩定' : f(r.settle), '沒穩定') : cell(Math.abs(r.settle - s) < .1, f(r.settle), f(s))) + '</tr>';
+}).join('');
+const fr = measure(mj, 10, .1, true, 2);
+$('ref').innerHTML += `<tr><td colspan="2">一開始就放開機身</td>${cell(Math.abs(fr.touch - .32) < .02, '落地 ' + f(fr.touch ?? NaN) + ' s', '0.32')}${cell(Math.abs(fr.tip - .66) < .05, '傾倒 ' + f(fr.tip ?? NaN) + ' s', '0.66')}<td></td></tr>`;
+$('load').innerHTML = `<b class="${allOk ? 'ok' : 'bad'}">${allOk ? '對照表全部一致' : '對照表有不一致的格子'}</b>　<span class="mute">MuJoCo ${mj.mj_versionString?.() ?? '?'}，載入 ${f(tLoad / 1000)} 秒，對照計算 ${f((performance.now() - t1) / 1000)} 秒</span>`;
+
+let hist = [], until = 0, prev = {};
+const note = () => { const s = sim.state; hist.push([s.t, s.thigh, s.calf]); if (hist.length > 1200) hist.shift(); };
+const advance = sec => { for (let i = 0; i < Math.round(sec / DT); i++) { sim.step(); note(); } };
+function gains(kp, kd) { sim.setGains(kp, kd); $('kp').value = kp; $('kd').value = kd; $('kpv').textContent = kp; $('kdv').textContent = f(kd, 1); }
+const act = {
+  play() { until = until > sim.state.t ? 0 : Infinity; }, adv() { until = 0; advance(.1); },
+  restart() { until = 0; sim.restart(); hist = []; note(); }, release() { sim.release(); }, run: sec => { until = sim.state.t + sec; }
+};
+
+function draw() {
+  const s = sim.state, dpr = devicePixelRatio || 1;
+  const ctx = c => { const w = c.clientWidth, h = 300; if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = h * dpr; } c.style.height = h + 'px'; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.font = '13px system-ui'; return [g, w, h]; };
+  { const [g, w] = ctx($('view')), k = 270, cx = s.pts[0][0], X = x => w / 2 + (x - cx) * k, Z = z => 278 - z * k;
+    g.strokeStyle = '#555'; g.beginPath(); g.moveTo(0, Z(0)); g.lineTo(w, Z(0)); for (let i = -8; i < 9; i++) { const x = X((Math.round(cx / .2) + i) * .2); g.moveTo(x, Z(0)); g.lineTo(x - 6, Z(0) + 8); } g.stroke();
+    g.save(); g.translate(X(s.pts[0][0]), Z(s.pts[0][1])); g.rotate(s.pitch); g.fillStyle = '#333'; g.strokeStyle = '#888'; g.fillRect(-.1445 * k, -.128 * k, .217 * k, .14 * k); g.strokeRect(-.1445 * k, -.128 * k, .217 * k, .14 * k); g.restore();
+    g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); s.pts.slice(1).forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Z(z))); g.stroke();
+    g.lineWidth = 3; g.fillStyle = '#222'; g.beginPath(); g.arc(X(s.pts[3][0]), Z(s.pts[3][1]), .07 * k, 0, 7); g.fill(); g.stroke(); g.lineWidth = 1;
+    g.fillStyle = '#a3a3a3'; g.fillText('側面（右邊是前方）　' + (s.free ? '機身已放開' : '機身固定'), 10, 20); }
+  { const [g, w, h] = ctx($('plot')), a = Math.max(0, s.t - 5), X = t => 44 + (t - a) / 5 * (w - 56), Y = q => 24 + (2.4 - q) / 6.2 * (h - 48);
+    g.fillStyle = '#a3a3a3'; for (const q of [2, 1, 0, -1, -2, -3]) { g.fillText(q, 14, Y(q) + 4); g.fillStyle = '#1e1e1e'; g.fillRect(44, Y(q), w - 56, 1); g.fillStyle = '#a3a3a3'; }
+    g.fillText('關節角度 rad，最近 5 秒（虛線是目標）', 44, 16); g.fillText(f(a, 1) + ' s', 44, h - 6); g.fillText(f(a + 5, 1) + ' s', w - 44, h - 6);
+    [[1, '#fff', '大腿', TARGET[0]], [2, '#76b900', '小腿', TARGET[1]]].forEach(([c, col, name, tg]) => {
+      g.strokeStyle = g.fillStyle = col; g.setLineDash([5, 5]); g.globalAlpha = .6; g.beginPath(); g.moveTo(44, Y(tg)); g.lineTo(w - 12, Y(tg)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      g.fillText(name, w - 40, Y(tg) - 6); g.lineWidth = 2; g.beginPath(); hist.filter(p => p[0] >= a).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[c]))); g.stroke(); g.lineWidth = 1; }); }
+  const lim = Math.abs(s.cmd[CALF]) > 23.7;
+  const now = { '時間': f(s.t) + ' s', '小腿角度（目標 −2.13）': f(s.calf) + ' rad', '小腿誤差': f(s.calf - TARGET[1], 3) + ' rad', '大腿誤差': f(s.thigh - TARGET[0], 3) + ' rad', '控制器要求的小腿力矩': f(s.cmd[CALF], 1) + ' Nm', '馬達實際給的力矩': f(s.force[CALF], 1) + ' Nm' + (lim ? '（到上限）' : ''), '機身': s.free ? '已放開' : '固定', '機身傾斜': f(s.tilt * 180 / Math.PI, 0) + '°' };
+  $('state').innerHTML = Object.entries(now).map(([k, v]) => `<div class="${prev[k] !== undefined && prev[k] !== v ? 'hit' : ''}">${k}<b>${v}</b></div>`).join(''); prev = now;
+}
+
+const SCEN = [
+  ['課程預設，再加 kd', '課程的增益是 kp 10、kd 0.1。腿會衝過頭、晃約 1 秒才停，而且停在離目標約 0.1 rad 的地方。把 kd 加到 1，晃動應該消失，但誤差不變。', [10, .1], [['播放 3 秒', () => act.run(3)], ['kd 改成 1，重來', () => { act.restart(); gains(10, 1); }], ['播放 3 秒', () => act.run(3)]]],
+  ['只加 kp', '把 kp 從 10 加到 40，誤差會縮小到約 0.02 rad，但晃得更久（約 7 秒）。再把 kd 加到 1 才又準又穩。', [40, .1], [['播放 8 秒', () => act.run(8)], ['kd 改成 1，重來', () => { act.restart(); gains(40, 1); }], ['播放 3 秒', () => act.run(3)]]],
+  ['要求超過馬達上限', 'kp 200 一開始會要求 425 Nm，馬達最多只給 23.7 Nm，多的被擋掉。腿停不下來，加 kd 才救得回來。', [200, .1], [['前進 0.1 秒', act.adv], ['播放 5 秒', () => act.run(5)], ['kd 改成 3（不重來）', () => gains(200, 3)], ['播放 3 秒', () => act.run(3)]]],
+  ['站好姿勢才放開機身', '先讓腿穩定在目標姿態，再放開機身。腿的姿勢沒問題，機器人還是會倒，因為沒有人在管平衡。', [40, 1], [['播放 2 秒', () => act.run(2)], ['放開機身', act.release], ['播放 3 秒', () => act.run(3)]]]
+];
+function open(i) {
+  const [, text, g, steps] = SCEN[i]; act.restart(); gains(...g); $('story').textContent = text;
+  [...$('tabs').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+  $('steps').replaceChildren(...steps.map(([name, fn], j) => { const b = document.createElement('button'); b.textContent = `${j + 1}. ${name}`; if (!j) b.className = 'next'; b.onclick = () => { fn(); [...$('steps').children].forEach((x, m) => x.className = m === j + 1 ? 'next' : ''); }; return b; }));
+}
+$('tabs').replaceChildren(...SCEN.map(([name], i) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => open(i); return b; }));
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act[b.dataset.act]());
+$('kp').oninput = $('kd').oninput = () => gains(+$('kp').value, +$('kd').value);
+open(0);
+let last = performance.now(), acc = 0;
+(function frame(now = performance.now()) {
+  acc = Math.min(.1, acc + (now - last) / 1000); last = now;
+  if (sim.state.t < until - 1e-9) while (acc >= DT && sim.state.t < until - 1e-9) { sim.step(); note(); acc -= DT; } else acc = 0;
+  draw(); requestAnimationFrame(frame);
+})();
+document.body.dataset.ready = allOk ? 'match' : 'mismatch';
+</script>
+</body>
+</html>
