@@ -1,0 +1,55 @@
+---
+import katex from 'katex';
+import Legend from './Legend.astro';
+import Slider from '../../components/Slider.astro';
+import TorqueBars from '../../components/TorqueBars.astro';
+import './optimization.css';
+const tex = (s: string) => katex.renderToString(s);
+---
+<div class="stack" id="robotPanel">
+  <div class="view scene" id="view"><h3>Standing still</h3><Slider id="height" label="Height" min={0.2} max={0.38} step={0.005} value={0.3} /></div>
+  <div class="charts" id="charts" hidden>
+    <figure class="chart">
+      <figcaption>Residual<br /><Legend full="robotFull" gauss="robotGauss" /></figcaption>
+      <svg class="flow" id="robotFig" viewBox="0 0 400 190" role="img" aria-label="Residual at every iteration for full Newton and Gauss-Newton, at this height"></svg>
+    </figure>
+    <TorqueBars />
+  </div>
+</div>
+<div class="panel" id="conditionPanel" hidden>
+  <h3>Height is the cost. Stay on the blue circle.</h3>
+  <div id="terrain"><svg id="conditionFig" viewBox="0 0 540 540" role="img" aria-label="Contour lines of a cost with a circle. Arrows at a point on the circle show the downhill direction, split into a part along the circle and a part off the circle"></svg></div>
+  <Slider id="spot" label="Move" min={0} max={359} value={60} />
+  <div class="now"><p id="conditionNow" aria-live="polite"></p><div class="choice"><button id="viewSide">3D</button><button id="viewAbove">From above</button></div></div>
+</div>
+<div class="panel" id="newtonPanel" hidden>
+  <h3>Newton’s method on the KKT conditions</h3>
+  <svg class="flow" id="newtonFig" viewBox="0 0 540 400" role="img" aria-label="The same cost and circle, with the guesses of Newton's method"></svg>
+  <table>
+    <thead><tr><th></th><th class="num">Guess y</th><th class="num">λ</th><th class="num">Residual</th></tr></thead>
+    <tbody id="newtonRows"></tbody>
+  </table>
+  <div class="now"><button id="newtonNext"></button></div>
+</div>
+<div class="panel" id="searchPanel" hidden>
+  <h3 set:html={`Solving ${tex('r(z) = \\arctan z = 0')}`} />
+  <svg class="flow" id="searchFig" viewBox="0 0 540 300" role="img" aria-label="Residual against the guess, with the tangent that gives the next guess"></svg>
+  <table>
+    <thead><tr><th></th><th class="num">α</th><th class="num">Guess</th><th class="num">|Residual|</th></tr></thead>
+    <tbody id="searchRows"></tbody>
+  </table>
+  <div class="now"><button id="searchNext"></button><div class="choice"><button id="searchOff">Full steps</button><button id="searchOn">Line search</button></div></div>
+</div>
+<div class="panel" id="hessianPanel" hidden>
+  <h3>Residual<br /><Legend full="hessianFull" gauss="hessianGauss" /></h3>
+  <svg class="flow" id="hessianFig" viewBox="0 0 540 420" role="img" aria-label="Residual at every iteration for full Newton and Gauss-Newton, on the circle problem"></svg>
+</div>
+<div class="panel" id="cartpolePanel" hidden>
+  <h3>Nearest balance point of a cart-pole</h3>
+  <svg class="flow" id="cartpoleFig" viewBox="0 0 540 420" role="img" aria-label="A cart-pole at the guessed angle, and at the balance point that Newton's method finds"></svg>
+  <Slider id="tilt" label="Guess" min={0} max={180} step={5} value={60} />
+  <div class="now"><p id="cartpoleNow" aria-live="polite"></p></div>
+</div>
+<script>
+  import './stage';
+</script>

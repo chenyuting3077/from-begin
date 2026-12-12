@@ -1,0 +1,226 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1}>
+
+## 1. The goal
+
+Before a robot can balance, it needs a pose worth balancing: one where gravity, the motors and the ground cancel.
+
+Drag **Height**. At each height, the solver finds the joint angles, motor torques and ground forces that hold the robot still.
+
+Two things make a pose good:
+
+- It must satisfy physics exactly: all forces cancel. This is a **constraint**.
+- Many poses do, so we choose the one closest to a reference pose. The distance is the **cost**.
+
+Finding the lowest cost that satisfies the constraints is **constrained optimization**:
+
+$$
+\min_y \; f(y) \quad \text{subject to} \quad c(y) = 0
+$$
+
+Here $y$ holds the unknowns, $f$ is the cost and $c$ the constraints.
+
+</Section>
+
+<Section step={2}>
+
+## 2. When is a point the solution?
+
+Take a small problem with two unknowns. Picture the cost as a **landscape**: the higher, the worse. The constraint is the blue circle, like a road you may not leave.
+
+The solution is the lowest point **on the circle**, not the lowest point of the landscape. Move the ball and find it. Drag the landscape to turn it.
+
+### Look from above
+
+Press **From above**. The landscape becomes a map. Each thin line joins points of equal cost.
+
+The white arrow points **downhill**, where the cost falls fastest. Split it into two parts:
+
+- **Along the circle** (green): a move you may make. While this part exists, a lower cost is within reach.
+- **Off the circle** (grey): a move the constraint forbids.
+
+At the solution, the green part is gone: downhill is perpendicular to the circle.
+
+### The multiplier λ
+
+So at the solution, downhill $-\nabla f$ points straight off the circle, the same direction as $\nabla c$. Only the length differs. That factor is the **Lagrange multiplier** $\lambda$:
+
+$$
+-\nabla f = \lambda \nabla c
+$$
+
+Read $\lambda$ as how hard the constraint pushes back.
+
+### The KKT conditions
+
+A computer cannot look at the picture. It needs equations to solve.
+
+Without a constraint, the ground is flat at the lowest point, so we would solve $\nabla f = 0$. With a constraint, that fails: at the solution the ground still slopes, but only off the circle.
+
+So we look for a point $y$ **and** a multiplier $\lambda$ together. Write the cost and the constraints as one function, the **Lagrangian**:
+
+$$
+\mathcal{L}(y, \lambda) = f(y) + \lambda^T c(y)
+$$
+
+At a solution, two conditions hold. They are the **KKT conditions**:
+
+$$
+\begin{aligned}
+\nabla_y \mathcal{L} = \nabla f + A^T \lambda &= 0 && \text{nothing left to gain} \\
+c(y) &= 0 && \text{on the constraint}
+\end{aligned}
+$$
+
+$A = \partial c / \partial y$ is the Jacobian of the constraints, with one row per constraint.
+
+Here there are three unknowns, $y_1$, $y_2$ and $\lambda$, and three equations: two in the first line, one in the second. Section 3 solves them.
+
+The highest point on the circle passes this test too. The conditions find candidates, not always the minimum.
+
+</Section>
+
+<Section step={3}>
+
+## 3. Solve it with Newton’s method
+
+The KKT conditions are equations, so minimizing has become **root finding**. Collect the unknowns in $z = (y, \lambda)$, and both conditions in one residual:
+
+$$
+r(z) = \begin{bmatrix} \nabla f + A^T \lambda \\ c(y) \end{bmatrix} = 0
+$$
+
+Lecture 2 solved $r = 0$ with Newton’s method for one implicit step. The same method works here: compute the residual, take the step $\Delta z$ that should make it zero, repeat.
+
+$$
+\begin{bmatrix} H & A^T \\ A & 0 \end{bmatrix} \Delta z = -r(z)
+$$
+
+$H$ is the second derivative of $\mathcal{L}$ with respect to $y$. Section 5 looks at it more closely.
+
+Press **Next step**. The guesses leave the circle on the way: Newton’s method reaches the minimum and the constraint together.
+
+### Regularization
+
+This matrix can be singular, and then the step does not exist. Adding a small number $\rho$ to the diagonal prevents that:
+
+$$
+\begin{bmatrix} H + \rho I & A^T \\ A & -\rho I \end{bmatrix}
+$$
+
+It also bends every step a little, so keep $\rho$ small.
+
+</Section>
+
+<Section step={4}>
+
+## 4. Line search
+
+Newton’s method trusts a tangent. Far from the solution, the tangent can be a poor guide.
+
+Press **Next step** with full steps: every guess lands farther away than the one before.
+
+Now choose **Line search**. It treats the step as a direction, and tests how far to go:
+
+1. Try the full step, $\alpha = 1$.
+2. If the residual does not shrink, halve $\alpha$ and try again.
+3. Accept the first $\alpha$ that shrinks it:
+
+$$
+\|r(z + \alpha \Delta z)\| < \|r(z)\|
+$$
+
+This is a **backtracking** line search. The quantity that must shrink is the **merit function**, here the length of the residual.
+
+Near the solution, the full step passes the first test, so the fast convergence stays.
+
+</Section>
+
+<Section step={5}>
+
+## 5. Two choices for H
+
+The exact $H$ has two parts, the curvature of the cost and the curvature of the constraints:
+
+$$
+H = \nabla^2 f + \sum_i \lambda_i \nabla^2 c_i
+$$
+
+- **Full Newton** keeps both. Fewer steps, but second derivatives of every constraint.
+- **Gauss-Newton** drops the second part. It treats the constraints as if they were straight. Each step is cheaper, but more steps are usually needed.
+
+$H$ changes the path, not the answer: the residual does not contain $H$. But a poor $H$ can take many more steps, or never arrive. On this small problem both arrive. On the robot in section 7, Gauss-Newton sometimes does not.
+
+The dropped part is multiplied by $\lambda$, so keep it when the constraints curve and push hard.
+
+</Section>
+
+<Section step={6}>
+
+## 6. Example: cart-pole
+
+A **balance point**, or equilibrium, is a state that does not change by itself: $\dot{x} = 0$.
+
+Use the cart-pole of lecture 2. The unknowns are its state $x$ and the force $u$ on the cart. Stay close to the guess, use little force, and require $\dot{x} = 0$:
+
+$$
+\begin{aligned}
+\min_{x,u} \quad & \tfrac{1}{2}\|x - x_\text{guess}\|^2 + \tfrac{1}{2}10^{-3}u^2 \\
+\text{subject to} \quad & \dot{x}(x, u) = 0
+\end{aligned}
+$$
+
+Drag **Guess**. There are two answers, upright and hanging, and the guess decides which one you get. Newton’s method is a **local** method: it finds a solution near the start, not every solution.
+
+A balance point is not always stable. Push the hanging pole and it swings back; push the upright one and it falls. Keeping it up needs feedback, which is lecture 4.
+
+</Section>
+
+<Section step={7}>
+
+## 7. Example: a standing robot
+
+Now the robot of lecture 1, with a free base.
+
+### The constraint: forces cancel
+
+At rest, nothing accelerates. Gravity must equal the motors plus the ground:
+
+$$
+\nabla V(q) = B\tau + J^T f_c
+$$
+
+- $\nabla V$: the pull of gravity on each coordinate. $V$ is the potential energy.
+- $B\tau$: the motor torques. They act on the joints, not on the base.
+- $J^T f_c$: the ground forces. $J$ is the Jacobian of the contact points.
+
+### The whole problem
+
+The 24 unknowns are the pose $q$ (12), the torques $\tau$ (6) and the ground forces $f_c$ (6). There are 20 constraints:
+
+| Constraint | Count |
+| --- | --- |
+| Forces cancel | 12 |
+| Both wheels touch the ground | 2 |
+| The robot stays in place | 2 |
+| Height as commanded, no yaw | 2 |
+| Wheel angles are zero | 2 |
+
+The cost decides the rest: stay close to the reference pose, with small torques and forces.
+
+### Try it
+
+Drag **Height** and watch three things:
+
+- The centre of mass stays above the wheels. Nothing in the problem says so; it follows from the forces.
+- The calf motors work harder when the robot crouches.
+- Full Newton always gets there. Gauss-Newton needs more steps, and at some heights it fails. Here $\lambda$ carries the weight of the robot, so the dropped part is large.
+
+### What the solver does not know
+
+Our constraints are all equations. Real limits are **inequalities**: a wheel can push on the ground but not pull, tyres slip, motors and joints have a range. Check them after solving.
+
+To put them in the problem, use a solver made for inequalities, such as the interior-point solver **IPOPT**.
+
+</Section>

@@ -1,0 +1,7 @@
+---
+/** Names the two lines of a convergence plot. `full` and `gauss` are the ids of their step counts. */
+interface Props { full: string; gauss: string }
+const { full, gauss } = Astro.props;
+---
+<span class="legend"><i style="--c:#e0662f" />Full Newton <b id={full} /></span>
+<span class="legend"><i style="--c:#4a8fe7" />Gauss-Newton <b id={gauss} /></span>

@@ -5,6 +5,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 
 export default defineConfig({
+  devToolbar: { enabled: false },
   integrations: [mdx()],
   // Vite's dependency bundling moves the script away from its .wasm file.
   vite: { optimizeDeps: { exclude: ['@mujoco/mujoco'] } },
