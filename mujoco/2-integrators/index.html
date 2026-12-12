@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numerical integrators: six ways to take a time step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--edge:max(16px,5vw,calc((100vw - 1240px)/2));color-scheme:dark;--bg:#000;--bg2:#111;--ink:#fff;--mute:#a3a3a3;--line:#2a2a2a;--g:#76b900;--o1:#e0662f;--o2:#4a8fe7;--o4:#1aa37a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-width:960px;background:var(--bg);color:var(--ink);font:17px/1.65 "Archivo",system-ui,sans-serif}
+a{color:inherit}
+h1,h2{font-weight:800;font-stretch:108%;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,3.6vw,44px)}h2{font-size:clamp(24px,2.6vw,32px)}h3{font-size:19px;margin:34px 0 0}
+p{margin:.8em 0 0;color:#d9d9d9}.mute{color:var(--mute);font-size:15px}
+ul,ol{margin:.8em 0 0;padding-left:1.2em;color:#d9d9d9}li+li{margin-top:.35em}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 52px var(--stage,52%);grid-template-rows:auto 1fr;padding:0 var(--edge)}
+.page.closed{grid-template-columns:minmax(0,1fr) 52px 0}.page.closed .stage{display:none}
+header,main{grid-column:1}header{grid-row:1}main{grid-row:2}header,main section{max-width:860px}
+.split{grid-column:2;grid-row:1/3;position:sticky;top:0;height:100vh;display:grid;place-items:center;cursor:col-resize;touch-action:none;border-radius:8px}
+.split::before,.split::after{content:"";grid-area:1/1;border-radius:9px}.split::before{width:1px;height:calc(100% - 40px);background:var(--line)}.split::after{width:5px;height:52px;background:#666}
+.split:focus-visible{outline:none}.split:hover::after,.split.drag::after,.split:focus-visible::after{background:var(--g)}
+header{padding-top:28px}header .home{font-size:15px;color:var(--mute);text-decoration:none}header .home:hover{color:var(--ink)}header h1{margin-top:20px}
+.stage{container-type:inline-size;grid-column:3;grid-row:1/3;position:sticky;top:0;height:100vh;padding:20px 0;display:flex;flex-direction:column;gap:12px}
+.view{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2)}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.view h3{position:absolute;left:18px;top:14px;margin:0;font-size:15px;font-weight:400;line-height:1.4;color:var(--mute);z-index:1}
+#oneRow{position:absolute;right:18px;top:12px;width:min(260px,52%);z-index:1}#oneRow[hidden]{display:none}
+#restart{position:absolute;right:12px;top:12px;z-index:1}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:12px}
+.chart{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.chart figcaption{font-size:14px;line-height:1.35;color:var(--mute)}
+#energy{display:block;width:100%;height:206px;margin-top:6px}
+#methods button{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;width:100%;min-height:31px;padding:0 6px;border:0;border-radius:6px;background:none;font-size:14px;text-align:left}
+#methods button:hover{background:#1c1c1c}#methods button[aria-pressed=false]{opacity:.38}
+#methods output{color:var(--mute);font-variant-numeric:tabular-nums}
+.key{height:0;border-top:3px solid var(--c)}.key.dash{border-top-style:dashed}
+.slider{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+.chart .slider{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:14px}
+main .slider{margin-top:14px;font-weight:700}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--g)}
+#tip{position:fixed;z-index:5;pointer-events:none;background:#000;border:1px solid #444;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+#tip div{display:grid;grid-template-columns:18px auto 1fr;gap:8px;align-items:center}#tip b{text-align:right}#tip span{color:var(--mute)}
+@container (max-width:540px){.charts{grid-template-columns:1fr}#energy{height:120px}}
+main section{padding:clamp(48px,9vh,90px) 0}main section:last-of-type{min-height:80vh}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;margin:20px 0 0}dt{font-weight:700}dd{margin:0;color:#d9d9d9}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}thead th{color:var(--mute);font-weight:400}tbody th{white-space:nowrap}
+td.num,th.num{text-align:right}th .key{display:inline-block;width:24px;margin-right:9px;vertical-align:4px}
+pre{margin:20px 0 0;background:var(--bg2);border:1px solid var(--line);padding:14px 16px;border-radius:12px;overflow-x:auto;font-size:14px;line-height:1.6}
+code{font-size:.92em}
+math{font-size:1.12em}.eq math{font-size:1em}
+/* drawn as a shape: the font's own dot accent overlaps the letter */
+.dot{background:currentColor;border-radius:50%;position:relative;top:1px}
+.view h3 math{font-size:20px;color:#fff}
+.eq{font-size:22px;color:var(--ink);overflow-x:auto;overflow-y:hidden;padding:2px 0}
+details{margin-top:1em}summary{cursor:pointer;color:var(--mute);font-size:15px}summary:hover{color:var(--ink)}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:10px;cursor:pointer}button:hover{border-color:#555}
+.flow{display:block;width:100%;margin-top:22px}.flow rect{fill:var(--bg2);stroke:#555}.flow text{font:600 15px "Archivo",system-ui;fill:#fff;text-anchor:middle}.flow .small{font-size:13px;font-weight:400;fill:#a3a3a3}.flow .g{fill:var(--g);font-weight:700}.flow .int{stroke:var(--g);stroke-width:2.5}
+.spiral{display:block;width:100%;max-width:420px;margin:22px auto 0}.spiral text{font:13px "Archivo",system-ui;fill:#d9d9d9}
+footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}footer p{max-width:70ch}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+#introExplicit th,#introImplicit th{width:38%}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+<a class="home" href="../../index.html">← From Begin</a>
+<h1>Numerical integrators: six ways to take a time step</h1>
+<p>A simulator advances in discrete timesteps. The integrator decides how. Compare six of them live.</p>
+</header>
+
+<div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the figure panel" aria-valuemin="0" aria-valuemax="72" title="Drag to resize. Double-click to reset."></div>
+
+<div class="stage">
+<div class="view" id="view"><h3 id="title"></h3><canvas id="main" role="img"></canvas><button id="restart">Restart</button><label class="slider" id="oneRow" hidden>Δt <input id="odt" type="range" min="0" max="5" step="1" value="3"><output id="odtv"></output></label></div>
+<div class="charts">
+<figure class="chart"><figcaption id="lowTitle"></figcaption><canvas id="energy" role="img" aria-label="Energy error of each integrator over time"></canvas><div id="stiffTable" hidden></div></figure>
+<figure class="chart"><figcaption id="methodsTitle"></figcaption><div id="methods"></div>
+<label class="slider" id="dtRow">Δt <input id="dt" type="range" min="0" max="6" step="1" value="3"><output id="dtv"></output></label></figure>
+</div>
+</div>
+
+<main>
+<section data-step="0">
+<h2>1. Why integrate?</h2>
+<p>Forces determine acceleration, but a simulator needs position. Integration fills the gap, twice:</p>
+<svg class="flow" viewBox="0 0 540 150" role="img" aria-label="Forces give acceleration. Integrating acceleration gives velocity, and integrating velocity gives position. The new state determines the next forces.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#a3a3a3"/></marker><marker id="ag" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#76b900"/></marker></defs>
+<g class="box"><rect x="1" y="38" width="84" height="42" rx="9"/><rect x="139" y="38" width="106" height="42" rx="9"/><rect x="313" y="38" width="80" height="42" rx="9"/><rect x="459" y="38" width="80" height="42" rx="9"/></g>
+<text x="43" y="64">Forces</text><text x="192" y="64">Acceleration</text><text x="353" y="64">Velocity</text><text x="499" y="64">Position</text>
+<path d="M87 59H135" stroke="#a3a3a3" marker-end="url(#ah)"/><path d="M395 59H455" class="int" marker-end="url(#ag)"/><path d="M247 59H309" class="int" marker-end="url(#ag)"/>
+<text x="111" y="26" class="small">F = ma</text><text x="278" y="26" class="small g">integrate</text><text x="425" y="26" class="small g">integrate</text>
+<path d="M499 82V118H43V84" stroke="#a3a3a3" fill="none" marker-end="url(#ah)"/><text x="271" y="140" class="small">new state → new forces, next timestep</text>
+</svg>
+<p>A falling ball has a <strong>closed-form solution</strong>: one formula gives its position at any time. A robot does not, because its acceleration changes with pose, contacts and motor torques. So we take small steps: <strong>numerical integration</strong>.</p>
+<h3>Area is distance</h3>
+<p>On a speed plot, area is distance. Stepping replaces it with rectangles: each step keeps its initial speed.</p>
+<label class="slider">Δt <input id="bdt" type="range" min="0" max="3" step="1" value="2"><output id="bdtv"></output></label>
+<p>The ball speeds up during the step, so each rectangle misses a triangle. <strong>The missing area is the integration error.</strong> Smaller steps miss less, but cost more.</p>
+<h3>From the ball to any robot</h3>
+<table><thead><tr><th></th><th>Falling ball</th><th>Robot</th></tr></thead><tbody>
+<tr><th>State <math><mi>x</mi></math></th><td>distance, speed</td><td>positions, velocities</td></tr>
+<tr><th>Derivative <math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></math></th><td>speed, gravitational acceleration</td><td>velocities, accelerations</td></tr>
+<tr><th>One step, <math><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub></math> to <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math></th><td>one rectangle</td><td>one <code>mj_step</code> call</td></tr>
+</tbody></table>
+<p><math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></math> is an <strong>ordinary differential equation</strong> (ODE). The <strong>derivative</strong> is the rate of change of the state, the slope of its curve over time. The rectangle rule becomes:</p>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>)</mo></math></p>
+<p>New state = old state + timestep × derivative. This is <strong>Forward Euler</strong>, the simplest <strong>integrator</strong>.</p>
+</section>
+
+<section data-step="1">
+<h2>2. Six integrators</h2>
+<p>They differ in one choice: <strong>where the step evaluates the derivative</strong>.</p>
+<h3>Explicit methods</h3>
+<p>Compute the next state directly. Cheap, but with a <strong>stability limit</strong> on the step size.</p>
+<table><thead><tr><th>Method</th><th>Where it evaluates the derivative</th></tr></thead><tbody id="introExplicit"></tbody></table>
+<h3>Implicit methods</h3>
+<p>The derivative depends on the unknown next state, so each step solves an equation. Expensive, but stable at larger steps.</p>
+<table><thead><tr><th>Method</th><th>Where it evaluates the derivative</th></tr></thead><tbody id="introImplicit"></tbody></table>
+<h3>Strengths and weaknesses</h3>
+<table><thead><tr><th>Method</th><th>Strength</th><th>Weakness</th></tr></thead><tbody id="overview"></tbody></table>
+<h3>Try it</h3>
+<p>All six run on <math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mo>−</mo><mi>x</mi></math>. The grey line is the exact solution. Increase <math><mi>Δt</mi></math>: the explicit methods diverge, the implicit ones still decay.</p>
+<p>Next: how each family works (sections 3 and 4), then examples (5 to 8).</p>
+</section>
+
+<section data-step="2">
+<h2>3. How explicit methods work</h2>
+<h3>Why use more than one derivative?</h3>
+<p>Forward Euler keeps the initial derivative, but the derivative changes during the step. Smaller steps help slowly: ten times the accuracy costs ten times the steps.</p>
+<p><strong>Runge-Kutta</strong> methods evaluate the derivative at more points within the step instead. One step of <math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mi>x</mi></math> with <math><mi>Δt</mi></math> = 1:</p>
+<svg class="flow" id="explicitFig" viewBox="0 0 540 236" role="img" aria-label="One step of Forward Euler, midpoint and RK4 on the same curve. Forward Euler evaluates one derivative and reaches 2.000, explicit midpoint evaluates two and reaches 2.500, RK4 evaluates four and reaches 2.708. The exact value is 2.718."></svg>
+<p>White dots are the <strong>stages</strong>, with the derivative at each. Later stages lie off the grey curve because the method uses <strong>estimated states</strong>; it does not know the exact solution.</p>
+<p>A stage costs one evaluation of <math><mi>f</mi></math>, but <strong>the error falls much faster than the cost rises</strong>.</p>
+<h3>Forward Euler</h3>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>)</mo></math></p>
+<p>One stage. First order (see section 6).</p>
+<h3>Explicit midpoint (RK2)</h3>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>m</mi></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>m</mi></mrow></msub><mo>)</mo></math></p>
+<p>Two stages: a half step, then a full step with the derivative found there. Second order.</p>
+<h3>RK4</h3>
+<p class="eq"><math displaystyle="true"><msub><mi>k</mi><mrow><mn>1</mn></mrow></msub><mo>=</mo><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><msub><mi>k</mi><mrow><mn>2</mn></mrow></msub><mo>=</mo><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mi>Δt</mi><mspace width="0.17em"/><msub><mi>k</mi><mrow><mn>1</mn></mrow></msub><mo>)</mo></math></p>
+<p class="eq"><math displaystyle="true"><msub><mi>k</mi><mrow><mn>3</mn></mrow></msub><mo>=</mo><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mi>Δt</mi><mspace width="0.17em"/><msub><mi>k</mi><mrow><mn>2</mn></mrow></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><msub><mi>k</mi><mrow><mn>4</mn></mrow></msub><mo>=</mo><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><msub><mi>k</mi><mrow><mn>3</mn></mrow></msub><mo>)</mo></math></p>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mfrac><mrow><mi>Δt</mi></mrow><mrow><mn>6</mn></mrow></mfrac><mo>(</mo><msub><mi>k</mi><mrow><mn>1</mn></mrow></msub><mo>+</mo><mn>2</mn><msub><mi>k</mi><mrow><mn>2</mn></mrow></msub><mo>+</mo><mn>2</mn><msub><mi>k</mi><mrow><mn>3</mn></mrow></msub><mo>+</mo><msub><mi>k</mi><mrow><mn>4</mn></mrow></msub><mo>)</mo></math></p>
+<p>Weighted average of four stages. Fourth order.</p>
+</section>
+
+<section data-step="3">
+<h2>4. How implicit methods work</h2>
+<h3>Why use the derivative at the end?</h3>
+<p>Explicit methods extrapolate from the current state. With fast dynamics, the current derivative is wrong before the step ends. Take <math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mo>−</mo><mn>3</mn><mi>x</mi></math> with <math><mi>Δt</mi></math> = 1:</p>
+<svg class="flow" id="implicitFig" viewBox="0 0 540 262" role="img" aria-label="Two steps on a fast decay. Forward Euler goes from 1 to minus 2 to 4 and diverges. Backward Euler goes from 1 to 0.25 to 0.06 and decays like the exact solution."></svg>
+<p><strong>Forward Euler</strong> follows the initial derivative past zero to −2. The next step overshoots even more.</p>
+<p><strong>Backward Euler</strong> only accepts a point whose own derivative leads back to the start. Below zero the derivative is positive, so it cannot overshoot. It is not accurate (0.25, exact 0.05), but it is stable.</p>
+<p>More stages do not fix this. Section 7 shows the limits.</p>
+<h3>The equation to solve</h3>
+<p>In Backward Euler, <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> is on both sides:</p>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo></math></p>
+<p>Move everything to one side. The <strong>residual</strong> <math><mi>r</mi></math> is zero when <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> is correct.</p>
+<h3>Backward Euler</h3>
+<p class="eq"><math displaystyle="true"><mi>r</mi><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo><mo>−</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math></p>
+<h3>Implicit midpoint</h3>
+<p class="eq"><math displaystyle="true"><mi>r</mi><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mi>Δt</mi><mspace width="0.17em"/><mi>f</mi><mo>(</mo><mfrac><mrow><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow><mrow><mn>2</mn></mrow></mfrac><mo>)</mo><mo>−</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math></p>
+<h3>Hermite-Simpson</h3>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>m</mi></mrow></msub><mo>=</mo><mfrac><mrow><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow><mrow><mn>2</mn></mrow></mfrac><mo>+</mo><mfrac><mrow><mi>Δt</mi></mrow><mrow><mn>8</mn></mrow></mfrac><mo>(</mo><msub><mi>f</mi><mrow><mi>k</mi></mrow></msub><mo>−</mo><msub><mi>f</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo></math></p>
+<p class="eq"><math displaystyle="true"><mi>r</mi><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mfrac><mrow><mi>Δt</mi></mrow><mrow><mn>6</mn></mrow></mfrac><mo>(</mo><msub><mi>f</mi><mrow><mi>k</mi></mrow></msub><mo>+</mo><mn>4</mn><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>m</mi></mrow></msub><mo>)</mo><mo>+</mo><msub><mi>f</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo><mo>−</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math></p>
+<p>Here <math><msub><mi>f</mi><mrow><mi>k</mi></mrow></msub><mo>=</mo><mi>f</mi><mo>(</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub><mo>)</mo></math>. A cubic gives the midpoint, then Simpson’s rule averages the derivatives. This is equivalent to the three-stage Lobatto IIIA method.</p>
+<h3>Solving with Newton’s method</h3>
+<p class="eq"><math displaystyle="true"><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>←</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msup><mrow><mo>(</mo><mfrac><mrow><mo>∂</mo><mi>r</mi></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow></mfrac><mo>)</mo></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>r</mi></math></p>
+<p>Start from <math><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mrow><mi>k</mi></mrow></msub></math> and repeat until <math><mi>r</mi></math> is below a tolerance. Each iteration needs the residual, the Jacobian and a linear solve.</p>
+<p>An exact Jacobian <math><mo>∂</mo><mi>r</mi><mo>/</mo><mo>∂</mo><msub><mi>x</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math> gives quadratic convergence. CasADi derives it symbolically.</p>
+</section>
+
+<section data-step="4">
+<h2>5. Example: energy of a double pendulum</h2>
+<p>A robot has no closed-form solution to compare with. Check <strong>energy</strong> instead: without friction or motors, mechanical energy is conserved.</p>
+<h3>Test system: a double pendulum</h3>
+<p>Two 1 kg point masses on massless 1 m rods, like a two-link arm without motors. Its state:</p>
+<p class="eq"><math displaystyle="true"><mi>x</mi><mo>=</mo><mo>[</mo><msub><mi>θ</mi><mrow><mn>1</mn></mrow></msub><mo>,</mo><msub><mover aria-label="θ dot"><mi>θ</mi><mspace class="dot" width="3px" height="3px"/></mover><mn>1</mn></msub><mo>,</mo><msub><mi>θ</mi><mrow><mn>2</mn></mrow></msub><mo>,</mo><msub><mover aria-label="θ dot"><mi>θ</mi><mspace class="dot" width="3px" height="3px"/></mover><mn>2</mn></msub><mo>]</mo></math></p>
+<p>Energy must stay at 48.4 J, so <strong>any change is numerical error</strong>. The system is also chaotic: tiny errors separate the trajectories. Compare energies, not positions.</p>
+<details><summary>Equations of motion</summary><pre><code>c, s = cos(θ1 - θ2), sin(θ1 - θ2)
+den  = m1 + m2 s²
+
+θ1'' = ( m2 g sin(θ2) c
+         - m2 s (L1 c θ1'² + L2 θ2'²)
+         - (m1 + m2) g sin(θ1) ) / (L1 den)
+
+θ2'' = ( (m1 + m2) (L1 θ1'² s - g sin(θ2)
+                    + g sin(θ1) c)
+         + m2 L2 θ2'² s c ) / (L2 den)</code></pre></details>
+<h3>Energy behaviour</h3>
+<ul>
+<li><strong>Forward Euler gains energy.</strong> At 10 ms, it more than doubles in 30 s.</li>
+<li><strong>Backward Euler loses energy.</strong> At 10 ms, the pendulum is almost at rest after 100 s. This <strong>numerical damping</strong> makes a robot look easier to control than it is: stable does not mean accurate.</li>
+<li><strong>The other four stay close to zero</strong> at small timesteps. Switch off both Euler methods to see their errors.</li>
+</ul>
+<h3>Why Euler drifts</h3>
+<p>For the oscillator <math><mover aria-label="x double dot"><mi>x</mi><mrow><mspace class="dot" width="3px" height="3px"/><mspace width="2px"/><mspace class="dot" width="3px" height="3px"/></mrow></mover><mo>=</mo><mo>−</mo><mi>x</mi></math>, the exact orbit in the phase plane is a circle. Its radius sets the energy.</p>
+<svg class="spiral" id="spiral" viewBox="0 0 420 330" role="img" aria-label="Phase plane: Forward Euler spirals outward, Backward Euler spirals inward, implicit midpoint stays on the circle"></svg>
+<p>Forward Euler lands outside: energy grows by a factor of <math><mn>1</mn><mo>+</mo><msup><mi>Δt</mi><mrow><mn>2</mn></mrow></msup></math> per step. Backward Euler lands inside and shrinks by the same factor.</p>
+<h3>Long-term energy drift</h3>
+<p>Implicit midpoint is <strong>symplectic</strong> when the state holds positions and momenta: at small steps, its energy error oscillates instead of drifting. Here the state holds velocities, so it is not exactly symplectic, but still <strong>time-reversible</strong>.</p>
+<p>Energy error over 1000 s at 10 ms: explicit midpoint drifts to 13 J, RK4 to −0.14 J. Implicit midpoint stays within about 0.2 J, with no clear drift.</p>
+</section>
+
+<section data-step="5">
+<h2>6. Example: order of accuracy</h2>
+<p>A method has order <math><mi>p</mi></math> if its <strong>global error</strong> scales as <math><mi>O</mi><mo>(</mo><msup><mi>Δt</mi><mrow><mi>p</mi></mrow></msup><mo>)</mo></math>: a line of slope <math><mi>p</mi></math> on a log-log plot. Halving <math><mi>Δt</mi></math> divides a first-order error by 2 and a fourth-order error by 16.</p>
+<table><thead><tr><th>Method</th><th>Order</th><th>Cost per step</th></tr></thead><tbody id="cost"></tbody></table>
+<p>At the same order, the implicit method is more accurate here. The two Euler methods tie at small steps.</p>
+<table><caption class="mute" style="text-align:left">Maximum energy error over 2 s (J)</caption><thead><tr><th>Method</th><th class="num">1 ms</th><th class="num">10 ms</th><th class="num">100 ms</th></tr></thead><tbody id="errors"></tbody></table>
+</section>
+
+<section data-step="6">
+<h2>7. Example: stiffness</h2>
+<p>A system is <strong>stiff</strong> when some dynamics are much faster than the motion of interest. In robotics this is usually contact: milliseconds, against seconds for walking. The simplest stiff system:</p>
+<p class="eq"><math displaystyle="true"><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mo>−</mo><mn>1000</mn><mi>x</mi><mo>,</mo><mspace width="1em"/><msub><mi>x</mi><mrow><mn>0</mn></mrow></msub><mo>=</mo><mn>1</mn></math></p>
+<label class="slider">Δt <input id="sdt" type="range" min="0.2" max="10" step="0.1" value="1.5"><output id="sdtv"></output></label>
+<p>The <strong>amplification factor</strong> multiplies the state at each step. <strong>Above 1 in magnitude, the simulation diverges.</strong></p>
+<ul>
+<li>Explicit methods are <strong>conditionally stable</strong>: up to 2 ms for Forward Euler and explicit midpoint, about 2.8 ms for RK4.</li>
+<li>The implicit methods here are <strong>A-stable</strong>: no limit on decaying linear systems. At large steps, implicit midpoint rings and Hermite-Simpson decays slowly.</li>
+<li>Backward Euler is also <strong>L-stable</strong>: it damps fast dynamics at once.</li>
+</ul>
+<h3>In MuJoCo</h3>
+<ul>
+<li><code>Euler</code> (default) is <strong>semi-implicit</strong>: it updates velocity first, then position with the new velocity.</li>
+<li><code>implicit</code> and <code>implicitfast</code> are <strong>implicit in velocity</strong> only: one linear solve per step, no Newton iterations.</li>
+<li><code>RK4</code> is the method above.</li>
+</ul>
+</section>
+
+<section data-step="7">
+<h2>8. Example: cart-pole</h2>
+<p>An integrator only needs <math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></math>, so the same six run on any system. Here: a 1 kg cart with a 0.1 kg point mass on a 1 m pole, released 0.1 rad from upright, without friction or control.</p>
+<h3>Implementation notes</h3>
+<ul>
+<li>A NumPy row is a view, so copy the initial state:<pre><code>X[0] = x0.copy()</code></pre></li>
+<li>CasADi returns shape (4, 1). Flatten it before storing:<pre><code>np.asarray(v, dtype=float).reshape(-1)</code></pre></li>
+<li>Build the CasADi function once, outside the time loop.</li>
+</ul>
+</section>
+</main>
+</div>
+<div id="tip" hidden></div>
+
+<footer>
+<p class="mute">Adapted from lecture 2 of the <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture2">NTUT MuJoCo course</a>, which provides the test systems and the six methods. Sections 1 and 2, the figures in the text and section 7 are additions. This page approximates the Newton Jacobian with central differences.</p>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- systems ---------- */
+const G = 9.8, { sin, cos, abs, min, max, PI } = Math;
+const pendulum = {
+  x0: [PI / 1.6, 0, PI / 1.8, 0],
+  f([a, u, b, v]) {
+    const c = cos(a - b), s = sin(a - b), den = 1 + s * s;
+    return [u, (G * sin(b) * c - s * (c * u * u + v * v) - 2 * G * sin(a)) / den, v, (2 * (u * u * s - G * sin(b) + G * sin(a) * c) + v * v * s * c) / den];
+  },
+  energy: ([a, u, b, v]) => u * u + .5 * v * v + u * v * cos(a - b) + 2 * G * (2 - cos(a)) - G * cos(b)
+};
+const cartpole = {
+  x0: [0, 0, .1, 0],
+  f([, v, a, w]) { const s = sin(a), c = cos(a), acc = .1 * s * (w * w - G * c) / (1 + .1 * s * s); return [v, acc, w, G * s - c * acc]; },
+  energy: ([, v, a, w]) => .55 * v * v + .05 * w * w + .1 * v * w * cos(a) + .1 * G * cos(a)
+};
+const STIFF_RATE = 1000, stiff = { x0: [1], f: ([x]) => [-STIFF_RATE * x] };
+
+/* ---------- integrators ---------- */
+const comb = (x, ...terms) => x.map((v, i) => { for (const [c, y] of terms) v += c * y[i]; return v; });
+const norm = v => Math.hypot(...v);
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let i = c + 1; i < n; i++) if (abs(M[i][c]) > abs(M[p][c])) p = i;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let i = c + 1; i < n; i++) { const k = M[i][c] / M[c][c]; for (let j = c; j <= n; j++) M[i][j] -= k * M[c][j]; }
+  }
+  const x = Array(n); for (let i = n - 1; i >= 0; i--) { x[i] = M[i][n]; for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j]; x[i] /= M[i][i]; }
+  return x;
+}
+const implicit = residual => (f, x1, dt) => {
+  let x2 = [...x1], last = Infinity;
+  for (let i = 0; i < 12; i++) {
+    const r = residual(f, x1, x2, dt), size = norm(r);
+    // Rounding can stall the residual just above the tolerance.
+    if (size < 1e-13 || (size < 1e-9 && size >= last / 2)) return x2;
+    last = size;
+    const J = x2.map(() => Array(x2.length));
+    x2.forEach((v, j) => { const h = 1e-6 * max(1, abs(v)), p = [...x2], m = [...x2]; p[j] += h; m[j] -= h; const a = residual(f, x1, p, dt), b = residual(f, x1, m, dt); a.forEach((q, k) => J[k][j] = (q - b[k]) / (2 * h)); });
+    const d = solve(J, r); x2 = x2.map((v, k) => v - d[k]);
+  }
+  return null;
+};
+const METHODS = [
+  { name: 'Forward Euler', order: 1, cost: '1 evaluation of f', step: (f, x, h) => comb(x, [h, f(x)]) },
+  { name: 'Explicit midpoint', order: 2, cost: '2 evaluations of f', step: (f, x, h) => comb(x, [h, f(comb(x, [h / 2, f(x)]))]) },
+  { name: 'RK4', order: 4, cost: '4 evaluations of f', step(f, x, h) { const a = f(x), b = f(comb(x, [h / 2, a])), c = f(comb(x, [h / 2, b])), d = f(comb(x, [h, c])); return comb(x, [h / 6, a], [h / 3, b], [h / 3, c], [h / 6, d]); } },
+  { name: 'Backward Euler', order: 1, cost: 'Newton solve', implicit: true, step: implicit((f, a, b, h) => comb(a, [h, f(b)], [-1, b])) },
+  { name: 'Implicit midpoint', order: 2, cost: 'Newton solve', implicit: true, step: implicit((f, a, b, h) => comb(a, [h, f(comb(a, [1, b]).map(v => v / 2))], [-1, b])) },
+  { name: 'Hermite-Simpson', order: 4, cost: 'Newton solve', implicit: true, step: implicit((f, a, b, h) => { const p = f(a), q = f(b), m = a.map((v, i) => (v + b[i]) / 2 + h / 8 * (p[i] - q[i])); return comb(a, [h / 6, p], [4 * h / 6, f(m)], [h / 6, q], [-1, b]); }) }
+];
+METHODS.forEach(m => { m.color = { 1: '#e0662f', 2: '#4a8fe7', 4: '#1aa37a' }[m.order]; m.on = true; });
+
+/* ---------- simulation state ---------- */
+const DTS = [.001, .002, .005, .01, .02, .05, .1], END = 10;
+const STEPS = {
+  0: { on: [], main: 'ball' }, 1: { on: [0, 1, 2, 3, 4, 5], main: 'test' }, 2: { on: [0, 1, 2], main: 'test' }, 3: { on: [3, 4, 5], main: 'test' }, 4: { on: [0, 1, 2, 3, 4, 5] },
+  5: { on: [0, 1, 2, 3, 4, 5], main: 'order' }, 6: { on: [0, 1, 2, 3, 4, 5], main: 'stiff' }, 7: { on: [0, 1, 2, 3, 4, 5], system: cartpole }
+};
+let step = null, system = pendulum, dt = .01, runs = [], ticks = 0, owed = 0;
+function restart() {
+  ticks = 0; owed = 0; const e0 = system.energy(system.x0);
+  runs = METHODS.map(() => ({ x: [...system.x0], e0, worst: 0, log: [[0, 0]], dead: false }));
+}
+function advance() {
+  ticks++; const t = ticks * dt, every = max(1, Math.round(.01 / dt));
+  METHODS.forEach((m, i) => {
+    const r = runs[i]; if (r.dead) return;
+    const x = m.step(system.f, r.x, dt), e = x && system.energy(x) - r.e0;
+    if (!x || !Number.isFinite(e) || abs(e) > 1e6) { r.dead = true; return; }
+    r.x = x; r.worst = max(r.worst, abs(e)); if (ticks % every === 0) r.log.push([t, e]);
+  });
+}
+function energyError(m, h) {
+  let x = pendulum.x0, worst = 0; const e0 = pendulum.energy(x);
+  for (let i = Math.floor(2 / h + 1e-10); i > 0; i--) { x = m.step(pendulum.f, x, h); if (!x) return NaN; worst = max(worst, abs(pendulum.energy(x) - e0)); }
+  return worst;
+}
+let orders;
+const orderData = () => orders ??= METHODS.map(m => DTS.map(h => energyError(m, h)));
+
+/* ---------- drawing ---------- */
+const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' }, pow = n => '10' + [...String(n)].map(c => SUP[c]).join('');
+const signed = s => String(s).replace('-', '−');
+function num(v) {
+  if (!Number.isFinite(v)) return 'failed'; if (v === 0) return '0';
+  const a = abs(v); if (a >= .01 && a < 1e4) return signed(+v.toPrecision(3));
+  const [m, e] = v.toExponential(1).split('e'); return `${signed(m)} × ${pow(+e)}`;
+}
+function canvas(id) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1, g = c.getContext('2d');
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = '12px Archivo, system-ui'; g.lineJoin = 'round'; return { g, w, h };
+}
+function path(g, m, points, width = 2) {
+  g.strokeStyle = m.color; g.lineWidth = width; g.setLineDash(m.implicit ? [7, 5] : []); g.beginPath(); points.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
+}
+function dots(g, m, points) { g.fillStyle = m.implicit ? '#111' : m.color; g.strokeStyle = m.color; g.lineWidth = 2; points.forEach(p => { g.beginPath(); g.arc(...p, 4, 0, 7); g.fill(); g.stroke(); }); }
+function axes(g, box, xs, ys) {
+  g.lineWidth = 1; g.strokeStyle = '#262626'; g.fillStyle = '#a3a3a3'; g.textBaseline = 'middle'; g.textAlign = 'right';
+  ys.forEach(([y, label]) => { g.beginPath(); g.moveTo(box.l, y); g.lineTo(box.r, y); g.stroke(); g.fillText(label, box.l - 8, y); });
+  g.textAlign = 'center'; g.textBaseline = 'top'; xs.forEach(([x, label]) => g.fillText(label, x, box.b + 7));
+}
+function niceTicks(lo, hi) {
+  const raw = (hi - lo) / 5, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].find(k => k * p >= raw) * p, out = [];
+  for (let k = Math.ceil(lo / s - 1e-9); k * s <= hi + s * 1e-9; k++) out.push(k * s); return out;
+}
+const shown = () => METHODS.map((m, i) => [m, runs[i], i]).filter(([m]) => m.on);
+
+function drawMotion() {
+  const { g, w, h } = canvas('main'), list = shown();
+  if (system === pendulum) {
+    const k = min(w, h) * .23, ox = w / 2, oy = h * .5;
+    list.forEach(([m, r]) => { const [a, , b] = r.x, p = [ox + k * sin(a), oy + k * cos(a)], q = [p[0] + k * sin(b), p[1] + k * cos(b)]; g.globalAlpha = r.dead ? .25 : 1; path(g, m, [[ox, oy], p, q], 3); g.fillStyle = m.color; for (const c of [p, q]) { g.beginPath(); g.arc(...c, 8, 0, 7); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 2; g.stroke(); } g.globalAlpha = 1; });
+    g.fillStyle = '#888'; g.beginPath(); g.arc(ox, oy, 4, 0, 7); g.fill();
+  } else {
+    const k = min(w, h) * .33, oy = h * .52; g.strokeStyle = '#333'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, oy); g.lineTo(w, oy); g.stroke();
+    list.forEach(([m, r]) => { const x = w / 2 + k * r.x[0], p = [x + k * sin(r.x[2]), oy - k * cos(r.x[2])]; g.strokeStyle = m.color; g.lineWidth = 2; g.fillStyle = '#111'; g.beginPath(); g.roundRect(x - 34, oy - 15, 68, 30, 5); g.fill(); g.stroke(); path(g, m, [[x, oy], p], 3); g.fillStyle = m.color; g.beginPath(); g.arc(...p, 8, 0, 7); g.fill(); });
+  }
+  g.fillStyle = '#a3a3a3'; g.font = '14px Archivo, system-ui'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(`t = ${(ticks * dt).toFixed(2)} s`, 18, h - 18);
+}
+const TEST_DTS = [.2, .5, 1, 1.5, 2.4, 3], TEST_END = 12;
+function drawTest() {
+  const { g, w, h } = canvas('main'), list = METHODS.filter(m => m.on), dt = TEST_DTS[+$('odt').value]; $('odtv').textContent = dt.toFixed(1) + ' s';
+  const cols = list.length === 3 ? 1 : w < 520 ? 2 : 3, rows = list.length / cols, top = 58, cw = (w - 24) / cols, ch = (h - top - 14) / rows;
+  list.forEach((m, i) => {
+    const c = cols === 2 ? Math.floor(i / 3) : i % cols, r = cols === 2 ? i % 3 : Math.floor(i / cols), box = { l: 12 + c * cw + 30, r: 12 + (c + 1) * cw - 10, t: top + r * ch + 52, b: top + (r + 1) * ch - 26 };
+    const X = t => box.l + t / TEST_END * (box.r - box.l), Y = x => box.b - (x + 1.2) / 2.4 * (box.b - box.t), k = m.step(([x]) => [-x], [1], dt)[0];
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = `600 ${w < 400 ? 13 : 15}px Archivo, system-ui`; g.fillText(m.name, w < 400 ? box.l - 8 : box.l, box.t - 28);
+    g.fillStyle = '#a3a3a3'; g.font = '13px Archivo, system-ui'; g.fillText((m.implicit ? 'implicit' : 'explicit') + (abs(k) > 1 ? ', diverges' : k < 0 ? ', rings' : ', decays'), box.l, box.t - 10);
+    g.font = '12px Archivo, system-ui'; axes(g, box, [0, 6, 12].map(t => [X(t), t === 12 ? '12 s' : t]), [-1, 0, 1].map(v => [Y(v), signed(v)]));
+    g.save(); g.beginPath(); g.rect(box.l - 5, box.t - 5, box.r - box.l + 10, box.b - box.t + 10); g.clip();
+    g.strokeStyle = '#8a8a8a'; g.globalAlpha = .5; g.lineWidth = 6; g.beginPath(); for (let t = 0; t <= TEST_END; t += .1) g.lineTo(X(t), Y(Math.exp(-t))); g.stroke(); g.globalAlpha = 1;
+    const pts = []; for (let n = 0; n * dt <= TEST_END + 1e-9; n++) pts.push([X(n * dt), Y(k ** n)]); path(g, m, pts); if (dt > .4) dots(g, m, pts); g.restore();
+  });
+}
+const BALL_DTS = [.05, .1, .2, .4], BALL_END = .8; let ballTime = 0;
+function drawBall() {
+  const { g, w, h } = canvas('main'), dt = BALL_DTS[+$('bdt').value], T = ballTime, orange = METHODS[0].color, pad = 24, top = 116, bottom = h - 124;
+  const exact = t => G * t * t / 2, stepped = t => { const k = Math.floor(t / dt + 1e-9); return G * dt * dt * k * (k - 1) / 2 + G * k * dt * (t - k * dt); };
+  // fall
+  const far = exact(BALL_END), D = d => top + d / far * (bottom - top), gap = min(84, max(64, w * .15)), xs = [pad + 24, pad + 24 + gap];
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '14px Archivo, system-ui';
+  [[exact, '#a3a3a3', 'exact'], [stepped, orange, 'stepped']].forEach(([d, color, name], i) => {
+    g.strokeStyle = '#2c2c2c'; g.lineWidth = 1; g.beginPath(); g.moveTo(xs[i], top); g.lineTo(xs[i], bottom); g.stroke();
+    g.strokeStyle = color; g.globalAlpha = .45; for (let t = 0; t < T - 1e-9; t += dt) { g.beginPath(); g.arc(xs[i], D(d(t)), 11, 0, 7); g.stroke(); } g.globalAlpha = 1;
+    g.fillStyle = color; g.beginPath(); g.arc(xs[i], D(d(T)), 12, 0, 7); g.fill(); g.fillStyle = '#d9d9d9'; g.fillText(name, xs[i], top - 26);
+  });
+  // speed plot
+  const box = { l: xs[1] + gap + 12, r: w - pad, t: top, b: bottom }, X = t => box.l + t / BALL_END * (box.r - box.l), Y = v => box.b - v / (G * BALL_END) * (box.b - box.t);
+  g.font = '12px Archivo, system-ui'; axes(g, box, [0, .2, .4, .6, .8].map(t => [X(t), t.toFixed(1)]), [0, 2, 4, 6].map(v => [Y(v), v]));
+  g.fillText('time (s)', (box.l + box.r) / 2, box.b + 26); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = '14px Archivo, system-ui'; g.fillText('speed (m/s)', box.l, top - 26);
+  g.fillStyle = '#5a5a5a'; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(T), Y(G * T)); g.lineTo(X(T), Y(0)); g.fill();
+  g.strokeStyle = '#111'; g.lineWidth = 2;
+  for (let k = 0; k * dt < T - 1e-9; k++) { const a = X(k * dt), b = X(min(T, (k + 1) * dt)), y = Y(G * k * dt); g.fillStyle = orange; g.fillRect(a, y, b - a, box.b - y); g.strokeRect(a, y, b - a, box.b - y); }
+  g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(T), Y(G * T)); g.stroke();
+  // totals
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  [['#a3a3a3', 'Exact', exact(T)], [orange, 'Stepped', stepped(T)], ['#5a5a5a', 'Error', exact(T) - stepped(T)]].forEach(([c, name, v], i) => {
+    const x = pad + i * (w - 2 * pad) / 3, y = h - 48; g.fillStyle = c; g.fillRect(x, y - 11, 12, 12);
+    g.font = '14px Archivo, system-ui'; g.fillStyle = '#a3a3a3'; g.fillText(name, x + 20, y); g.font = '700 18px Archivo, system-ui'; g.fillStyle = '#fff'; g.fillText(v.toFixed(2) + ' m', x + 20, y + 25);
+  });
+}
+const hover = { main: null, energy: null };
+function drawEnergy() {
+  const { g, w, h } = canvas('energy'), box = { l: 66, r: w - 16, t: 8, b: h - 24 }, list = shown();
+  let lo = 0, hi = 0; list.forEach(([, r]) => r.log.forEach(([, e]) => { lo = min(lo, e); hi = max(hi, e); }));
+  if (hi - lo < 1e-13) { lo = -1e-6; hi = 1e-6; } const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+  const X = t => box.l + t / END * (box.r - box.l), Y = e => box.b - (e - lo) / (hi - lo) * (box.b - box.t);
+  axes(g, box, [0, 2, 4, 6, 8, 10].map(t => [X(t), t + (t === 10 ? ' s' : '')]), niceTicks(lo, hi).map(v => [Y(v), num(abs(v) < (hi - lo) * 1e-9 ? 0 : v)]));
+  list.forEach(([m, r]) => path(g, m, r.log.map(([t, e]) => [X(t), Y(e)])));
+  const p = hover.energy; if (!p) return;
+  const t = Math.round(max(0, min(END, (p.x - box.l) / (box.r - box.l) * END)) / max(.01, dt)) * max(.01, dt);
+  if (t > ticks * dt + 1e-9) return tip(null);
+  g.strokeStyle = '#666'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(t), box.t); g.lineTo(X(t), box.b); g.stroke();
+  tip(p, `t = ${t.toFixed(2)} s`, list.map(([m, r]) => { const q = r.log[Math.round(t / max(.01, dt))]; return [m, q ? num(q[1]) + ' J' : 'failed']; }));
+}
+function drawOrder() {
+  const { g, w, h } = canvas('main'), box = { l: 70, r: w - 30, t: 66, b: h - 58 }, data = orderData();
+  const X = v => box.l + (Math.log10(v) + 3.1) / 2.2 * (box.r - box.l), Y = v => box.b - (Math.log10(v) + 11) / 13.4 * (box.b - box.t);
+  axes(g, box, DTS.map(v => [X(v), signed(v * 1000)]), [-10, -8, -6, -4, -2, 0, 2].map(e => [Y(10 ** e), pow(e)]));
+  g.fillText('Δt (ms)', (box.l + box.r) / 2, box.b + 28);
+  g.strokeStyle = '#555'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(X(dt), box.t); g.lineTo(X(dt), box.b); g.stroke(); g.setLineDash([]); g.fillText('selected Δt', X(dt), box.t - 18);
+  METHODS.forEach((m, i) => { if (!m.on) return; const pts = DTS.map((v, j) => [X(v), Y(data[i][j])]).filter(p => Number.isFinite(p[1])); path(g, m, pts); dots(g, m, pts); });
+  const p = hover.main; if (!p) return;
+  const j = DTS.reduce((b, v, i) => abs(X(v) - p.x) < abs(X(DTS[b]) - p.x) ? i : b, 0);
+  g.strokeStyle = '#888'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(DTS[j]), box.t); g.lineTo(X(DTS[j]), box.b); g.stroke();
+  tip(p, `Δt = ${DTS[j] * 1000} ms`, METHODS.map((m, i) => [m, num(data[i][j]) + ' J']).filter(([m]) => m.on));
+}
+function drawStiff() {
+  const { g, w, h } = canvas('main'), box = { l: 56, r: w - 24, t: 66, b: h - 58 }, hs = +$('sdt').value / 1000, span = max(.01, hs * 10);
+  const X = t => box.l + t / span * (box.r - box.l), Y = v => box.t + (2 - v) / 4 * (box.b - box.t);
+  axes(g, box, niceTicks(0, span * 1000).map(v => [X(v / 1000), +v.toFixed(3)]), [-2, -1, 0, 1, 2].map(v => [Y(v), signed(v)]));
+  g.fillText('time (ms)', (box.l + box.r) / 2, box.b + 28);
+  g.save(); g.beginPath(); g.rect(box.l, box.t, box.r - box.l, box.b - box.t); g.clip();
+  g.strokeStyle = '#8a8a8a'; g.lineWidth = 6; g.globalAlpha = .45; g.beginPath(); for (let i = 0; i <= 300; i++) { const t = span * i / 300; g[i ? 'lineTo' : 'moveTo'](X(t), Y(Math.exp(-STIFF_RATE * t))); } g.stroke(); g.globalAlpha = 1;
+  const tracks = METHODS.map(m => { const a = [1]; let x = stiff.x0; for (let t = hs; t <= span + 1e-12; t += hs) { x = m.step(stiff.f, x, hs) ?? [NaN]; a.push(x[0]); } return a; });
+  METHODS.forEach((m, i) => { if (!m.on) return; const pts = tracks[i].map((v, k) => [X(k * hs), Y(max(-1e4, min(1e4, v)))]); path(g, m, pts); dots(g, m, pts); });
+  g.restore(); g.fillStyle = '#a3a3a3'; g.textAlign = 'right'; g.fillText('wide grey line: exact solution', box.r, box.t - 20);
+  const p = hover.main; if (!p) return;
+  const k = max(0, min(tracks[0].length - 1, Math.round((p.x - box.l) / (box.r - box.l) * span / hs)));
+  g.strokeStyle = '#888'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(k * hs), box.t); g.lineTo(X(k * hs), box.b); g.stroke();
+  tip(p, `step ${k}`, METHODS.map((m, i) => [m, num(tracks[i][k])]).filter(([m]) => m.on));
+}
+function tip(p, head, rows) {
+  const e = $('tip'); if (!p) { e.hidden = true; return; }
+  e.replaceChildren(head, ...rows.map(([m, v]) => { const d = document.createElement('div'), n = document.createElement('span'), b = document.createElement('b'); n.textContent = m.name; b.textContent = v; d.append(key(m), n, b); return d; }));
+  e.hidden = false; const r = e.getBoundingClientRect(); e.style.left = min(innerWidth - r.width - 8, p.cx + 16) + 'px'; e.style.top = min(innerHeight - r.height - 8, p.cy + 16) + 'px';
+}
+
+/* ---------- page ---------- */
+function key(m) { const k = document.createElement('span'); k.className = 'key' + (m.implicit ? ' dash' : ''); k.style.setProperty('--c', m.color); return k; }
+function tableRow(m, cells, cls = '') { const tr = document.createElement('tr'), th = document.createElement('th'); th.append(key(m), m.name); tr.append(th, ...cells.map(c => { const td = document.createElement('td'); td.className = cls; td.textContent = c; return td; })); return tr; }
+const buttons = METHODS.map(m => { const b = document.createElement('button'), n = document.createElement('span'), o = document.createElement('output'); n.textContent = m.name; b.append(key(m), n, o); b.onclick = () => { m.on = !m.on; legend(); showStiff(); }; $('methods').append(b); return b; });
+function legend() { buttons.forEach((b, i) => b.setAttribute('aria-pressed', METHODS[i].on)); }
+function showStiff() {
+  const h = +$('sdt').value / 1000; $('sdtv').textContent = (h * 1000).toFixed(1) + ' ms';
+  const t = document.createElement('table'); t.style.marginTop = '4px'; t.style.fontSize = '14px';
+  t.append(...METHODS.filter(m => m.on).map(m => { const k = m.step(stiff.f, [1], h)[0]; return tableRow(m, [signed(k.toFixed(3)), abs(k) > 1 + 1e-9 ? 'diverges' : k < 0 ? 'rings' : 'decays'], 'num'); }));
+  t.querySelectorAll('th,td').forEach(c => c.style.padding = '3px 6px'); $('stiffTable').replaceChildren(t);
+}
+function setStep(n) {
+  if (n === step) return; step = n; const s = STEPS[n], stiffView = s.main === 'stiff';
+  METHODS.forEach((m, i) => m.on = s.on.includes(i)); system = s.system ?? pendulum; legend(); restart(); tip(null);
+  const noCharts = s.main === 'ball' || s.main === 'test';
+  $('title').innerHTML = s.main === 'test' ? '<math><mover aria-label="x dot"><mi>x</mi><mspace class="dot" width="3px" height="3px"/></mover><mo>=</mo><mo>−</mo><mi>x</mi></math>' : s.main === 'ball' ? 'Falling ball, slow motion' : s.main === 'order' ? 'Maximum energy error over 2 s (J)' : stiffView ? 'Stiff decay: state x' : system === cartpole ? 'Cart-pole' : 'Double pendulum';
+  $('main').setAttribute('aria-label', s.main === 'test' ? 'Each integrator on a decay to zero, one panel per method, next to the exact solution' : s.main === 'ball' ? 'A falling ball, exact and stepped, next to its speed plot. Rectangles under the speed line show the distance the steps cover' : s.main === 'order' ? 'Energy error against timestep on log axes, for six integrators' : stiffView ? 'Response of each integrator to a stiff decay' : 'Animation of the simulated system, one copy per integrator');
+  $('restart').hidden = !!s.main && s.main !== 'ball'; document.querySelector('.charts').hidden = noCharts; $('oneRow').hidden = s.main !== 'test'; ballTime = 0; $('energy').hidden = stiffView; $('dtRow').style.visibility = stiffView ? 'hidden' : ''; $('stiffTable').hidden = !stiffView; showStiff();
+  $('lowTitle').textContent = stiffView ? 'Amplification factor per step' : 'Energy error, E − E₀ (J)'; $('methodsTitle').textContent = stiffView ? 'Methods' : 'Methods, largest error (J)';
+}
+function findStep() { let n = 0; document.querySelectorAll('[data-step]').forEach(s => { if (s.getBoundingClientRect().top < innerHeight * .55) n = +s.dataset.step; }); setStep(n); }
+function setBall() { $('bdtv').textContent = BALL_DTS[+$('bdt').value].toFixed(2) + ' s'; ballTime = BALL_END; }
+function setDt() { dt = DTS[+$('dt').value]; $('dtv').textContent = `${dt * 1000} ms`; restart(); }
+
+['Start', 'Middle, found with a half step', 'Average of start, middle (twice) and end', 'End', 'Halfway to the next state', 'Average of start, middle and end'].forEach((c, i) => $(METHODS[i].implicit ? 'introImplicit' : 'introExplicit').append(tableRow(METHODS[i], [c])));
+[['Simplest', 'Inaccurate, gains energy'], ['Accurate for its cost', 'Energy drifts'], ['Very accurate', 'Diverges at large steps'],
+ ['Strongest damping', 'Inaccurate, loses energy'], ['No clear energy drift', 'Rings at large steps'], ['Most accurate here', 'Most work per step']].forEach((c, i) => $('overview').append(tableRow(METHODS[i], c)));
+METHODS.forEach((m, i) => { $('cost').append(tableRow(m, [m.order, m.cost])); $('errors').append(tableRow(m, [0, 3, 6].map(j => num(orderData()[i][j])), 'num')); });
+const svgPen = id => (tag, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; $(id).append(e); };
+const line = (add, [x1, y1], [x2, y2], a) => add('line', { x1, y1, x2, y2, ...a });
+{ // explicit methods: one step of x' = x
+  const add = svgPen('explicitFig'), f = ([x]) => [x], samples = [[[0, 1]], [[0, 1], [.5, 1.5]], [[0, 1], [.5, 1.5], [.5, 1.75], [1, 2.75]]];
+  samples.forEach((list, i) => {
+    const m = METHODS[i], at = (t, x) => [i * 186 + 18 + t * 122, 206 - (x - .85) * 78], end = m.step(f, [1], 1)[0];
+    add('text', { x: i * 186 + 84, y: 16 }, m.name); add('text', { x: i * 186 + 84, y: 35, class: 'small' }, list.length + (i ? ' stages' : ' stage'));
+    add('polyline', { points: Array.from({ length: 31 }, (_, k) => at(k / 30, Math.exp(k / 30)).join()).join(' '), fill: 'none', stroke: '#8a8a8a', 'stroke-width': 6, opacity: .5 });
+    line(add, at(0, 1), at(1, end), { stroke: m.color, 'stroke-width': 2.5 });
+    list.forEach(([t, x]) => { const [cx, cy] = at(t, x); line(add, at(t - .12, x - .12 * x), at(t + .12, x + .12 * x), { stroke: '#fff', 'stroke-width': 2 }); add('circle', { cx, cy, r: 3.5, fill: '#fff' }); });
+    const [cx, cy] = at(1, end); add('circle', { cx, cy, r: 5, fill: m.color }); add('text', { x: i * 186 + 84, y: 230, class: 'small' }, `lands at ${end.toFixed(3)}`);
+  });
+  add('text', { x: 92, y: 74, class: 'small' }, 'exact 2.718');
+}
+{ // implicit methods: two steps of x' = -3x
+  const add = svgPen('implicitFig'), f = ([x]) => [-3 * x];
+  [0, 3].forEach((n, i) => {
+    const m = METHODS[n], at = (t, x) => [i * 280 + 36 + t * 95, 170 - x * 31]; let x = [1]; const pts = [at(0, 1)], values = [];
+    add('text', { x: i * 280 + 131, y: 16 }, m.name);
+    line(add, at(0, 0), at(2.2, 0), { stroke: '#555' }); add('text', { x: i * 280 + 22, y: 174, class: 'small' }, '0');
+    add('polyline', { points: Array.from({ length: 41 }, (_, k) => at(k / 20, Math.exp(-3 * k / 20)).join()).join(' '), fill: 'none', stroke: '#8a8a8a', 'stroke-width': 6, opacity: .5 });
+    for (let k = 1; k < 3; k++) { x = m.step(f, x, 1); pts.push(at(k, x[0])); values.push(x[0]); }
+    add('polyline', { points: pts.map(p => p.join()).join(' '), fill: 'none', stroke: m.color, 'stroke-width': 2.5, 'stroke-dasharray': m.implicit ? '6 4' : 'none' });
+    pts.forEach(([cx, cy], k) => { add('circle', { cx, cy, r: 5, fill: m.color }); add('text', { x: cx + (i || k === 1 ? 0 : k ? -18 : 14), y: cy + (!i && k === 1 ? 20 : !i && k === 2 ? 4 : -12), class: 'small' }, k ? num(values[k - 1]) : '1'); });
+  });
+}
+{ // phase-plane figure
+  const h = .2, f = ([x, v]) => [v, -x], R = 78, C = [285, 165], at = ([x, v]) => [C[0] + R * x, C[1] - R * v], add = svgPen('spiral');
+  add('circle', { cx: C[0], cy: C[1], r: R, fill: 'none', stroke: '#8a8a8a', 'stroke-width': 6, opacity: .45 });
+  [[0, 'Forward Euler'], [3, 'Backward Euler'], [4, 'Implicit midpoint']].forEach(([i, name], n) => {
+    const m = METHODS[i]; let x = [1, 0]; const pts = [at(x)]; for (let k = 0; k < 27; k++) { x = m.step(f, x, h); pts.push(at(x)); }
+    add('polyline', { points: pts.map(p => p.join()).join(' '), fill: 'none', stroke: m.color, 'stroke-width': 2, 'stroke-dasharray': m.implicit ? '6 4' : 'none' }); pts.forEach(p => add('circle', { cx: p[0], cy: p[1], r: 2.6, fill: m.color }));
+    add('line', { x1: 8, x2: 34, y1: 20 + n * 22, y2: 20 + n * 22, stroke: m.color, 'stroke-width': 3, 'stroke-dasharray': m.implicit ? '6 4' : 'none' }); add('text', { x: 42, y: 24.5 + n * 22 }, name);
+  });
+  add('line', { x1: 8, x2: 34, y1: 86, y2: 86, stroke: '#8a8a8a', 'stroke-width': 6, opacity: .45 }); add('text', { x: 42, y: 90.5 }, 'Exact');
+}
+$('dt').oninput = setDt; $('sdt').oninput = showStiff; $('restart').onclick = () => { restart(); ballTime = 0; }; $('bdt').oninput = setBall;
+for (const id of ['main', 'energy']) { $(id).addEventListener('pointermove', e => { const b = $(id).getBoundingClientRect(); hover[id] = { x: e.clientX - b.left, cx: e.clientX, cy: e.clientY }; }); $(id).addEventListener('pointerleave', () => { hover[id] = null; tip(null); }); }
+addEventListener('scroll', () => { hover.main = hover.energy = null; tip(null); findStep(); }, { passive: true }); addEventListener('resize', findStep);
+setDt(); setBall(); findStep();
+
+{ // resizable figure panel
+  const page = document.querySelector('.page'), split = $('split'), DEFAULT = 52; let size;
+  const resize = v => {
+    size = v < 20 ? 0 : min(72, max(32, v)); page.classList.toggle('closed', !size); page.style.setProperty('--stage', size + '%'); split.setAttribute('aria-valuenow', Math.round(size));
+    try { localStorage.setItem('stageWidth', size); } catch {}
+    dispatchEvent(new Event('resize'));
+  };
+  split.onpointerdown = e => { split.setPointerCapture(e.pointerId); split.classList.add('drag'); e.preventDefault(); split.focus({ preventScroll: true }); };
+  split.onpointermove = e => { if (!split.classList.contains('drag')) return; const r = page.getBoundingClientRect(), edge = parseFloat(getComputedStyle(page).paddingRight); resize((r.right - edge - 26 - e.clientX) / (r.width - 2 * edge) * 100); };
+  split.onpointerup = split.onpointercancel = () => split.classList.remove('drag');
+  split.ondblclick = () => resize(DEFAULT);
+  split.onkeydown = e => { const d = { ArrowLeft: 4, ArrowRight: -4 }[e.key]; if (!d) return; e.preventDefault(); resize(size ? (size + d < 32 ? 0 : size + d) : d > 0 ? 32 : 0); };
+  let saved = null; try { saved = localStorage.getItem('stageWidth'); } catch {}
+  resize(saved === null ? DEFAULT : +saved);
+}
+let last = performance.now();
+requestAnimationFrame(function frame(now) {
+  const passed = min(.1, max(0, now - last) / 1000); owed = min(.1, owed + passed); last = now; const mode = STEPS[step].main;
+  if (!$('view').clientWidth) { owed = 0; requestAnimationFrame(frame); return; }
+  if (mode === 'test') { drawTest(); requestAnimationFrame(frame); return; }
+  if (mode === 'ball') { ballTime = min(BALL_END, ballTime + passed / 6); drawBall(); requestAnimationFrame(frame); return; }
+  if (mode !== 'stiff') { for (; owed >= dt && ticks * dt < END - 1e-9; owed -= dt) advance(); buttons.forEach((b, i) => b.lastChild.textContent = runs[i].dead ? 'failed' : num(runs[i].worst)); drawEnergy(); }
+  else buttons.forEach(b => b.lastChild.textContent = '');
+  mode === 'order' ? drawOrder() : mode === 'stiff' ? drawStiff() : drawMotion();
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
