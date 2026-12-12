@@ -1,0 +1,59 @@
+---
+import Slider from '../../components/Slider.astro';
+import './lqr.css';
+const LINES = [['position', '#4a8fe7'], ['tilt', '#fff'], ['speed', '#e0662f'], ['tilt speed', '#a3a3a3']];
+---
+<div class="stack" id="robotPanel">
+  <div class="view scene" id="view"><p id="msg">Loading MuJoCo…</p></div>
+  <div class="chart" id="first">
+    <div class="now"><button class="push"></button><div class="choice"><button id="off">Controller off</button><button id="on">On</button></div></div>
+  </div>
+  <div class="chart" id="test" hidden>
+    <div class="pair">
+      <figure><figcaption>Tilt, last 6 s</figcaption><canvas id="robotTilt" role="img" aria-label="Tilt of the robot over the last seconds"></canvas></figure>
+      <figure><figcaption>Wheel torque (Nm), last 6 s</figcaption><canvas id="robotTorque" role="img" aria-label="Wheel torque over the last seconds"></canvas></figure>
+    </div>
+    <Slider id="robotWeight" label="Tilt weight" min={0} max={4} value={2} />
+    <div class="now"><button class="push"></button><Slider id="force" label="Force" min={10} max={80} step={10} value={20} /></div>
+  </div>
+</div>
+<div class="panel" id="modelPanel" hidden>
+  <h3>The robot from the side. A longer arrow is a larger acceleration.</h3>
+  <svg class="flow" id="modelFig" viewBox="0 0 540 400" role="img" aria-label="The robot as a pole on a cart. Arrows show how the body and the wheels accelerate"></svg>
+  <Slider id="tilt" label="Tilt" min={-20} max={20} value={8} />
+  <Slider id="torque" label="Torque" min={-2} max={2} step={0.1} value={0} />
+  <div class="now"><p id="modelNow" aria-live="polite"></p><div class="choice"><button id="asRobot">Robot</button><button id="asCart">Cart-pole</button></div></div>
+</div>
+<div class="panel" id="linearPanel" hidden>
+  <h3>How fast the robot starts to fall from each tilt, motors off<br /><span class="legend" style="--c:#fff"><i></i>robot</span><span class="legend dash" style="--c:#4a8fe7"><i></i>linear model</span></h3>
+  <svg class="flow" id="linearFig" viewBox="0 0 540 380" role="img" aria-label="Tilt acceleration against tilt: a curve, and its tangent at upright"></svg>
+  <Slider id="angle" label="Tilt" min={-60} max={60} value={10} />
+  <div class="now"><p id="linearNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="weightPanel" hidden>
+  <h3>Recovering from a tilt of 5°</h3>
+  <canvas class="cart" id="weightCart" role="img" aria-label="A cart-pole that returns to upright"></canvas>
+  <div class="pair">
+    <figure><figcaption>Tilt</figcaption><canvas id="weightTilt" role="img" aria-label="Tilt over time"></canvas></figure>
+    <figure><figcaption>Wheel torque (Nm)</figcaption><canvas id="weightTorque" role="img" aria-label="Wheel torque over time"></canvas></figure>
+  </div>
+  <Slider id="weight" label="Tilt weight" min={0} max={4} value={2} />
+  <div class="now"><p id="weightK" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="aheadPanel" hidden>
+  <h3>The cart-pole, with the K for this look-ahead</h3>
+  <canvas class="cart" id="aheadCart" role="img" aria-label="A cart-pole that starts with a tilt of 5 degrees"></canvas>
+  <h3>The four numbers of K, compared with their final value<br />{LINES.map(([name, color]) => <span class="legend" style={`--c:${color}`}><i></i>{name}</span>)}</h3>
+  <canvas id="aheadFig" role="img" aria-label="Each number of K against the look-ahead"></canvas>
+  <Slider id="ahead" label="Look ahead" min={4} max={100} value={18} />
+  <div class="now"><p id="aheadNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="polePanel" hidden>
+  <h3>An error has four parts. Every step multiplies each part by its own number.</h3>
+  <canvas id="errorFig" role="img" aria-label="Size of each part of the error after every step"></canvas>
+  <div class="circle"><canvas id="circleFig" role="img" aria-label="The four numbers in the complex plane, with the unit circle"></canvas><p>The same four numbers on the <b>unit circle</b>.<br />Inside, the error shrinks. Outside, it grows.</p></div>
+  <div class="now"><p id="polesNow" aria-live="polite"></p><div class="choice"><button id="polesOff">Motors off</button><button id="polesOn">Feedback</button></div></div>
+</div>
+<script>
+  import './stage';
+</script>

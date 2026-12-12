@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/lqr/Stage.astro';
+import Text from '../../lectures/lqr/text.mdx';
+---
+<Lecture title="LQR: keep the robot upright" lead="A standing robot falls at the slightest push. Compute the feedback that keeps it up, then test it on the whole robot.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture4">lecture 4</a> of the <a href="https://github.com/morrisx28/mujoco_course">NTUT MuJoCo course</a> by <a href="https://github.com/morrisx28">morrisx28</a>, which provides the cart-pole model, the weights and the <a href="https://github.com/morrisx28/mujoco_course/blob/53f7390/robot/pineapple_v0/bipedwheel.xml">pineapple_v0 model</a>. The tests on the whole robot in sections 1 and 7 are additions. The text, figures and code are our own. This page is not affiliated with the course.
+  </Fragment>
+</Lecture>

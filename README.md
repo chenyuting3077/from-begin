@@ -20,6 +20,7 @@ npm run preview  # 看 dist/ 的結果
 - [mujoco/1-model-and-pd](src/lectures/model-and-pd/text.mdx)：第 1 講，用 PD 控制讓機器人的腿停在目標姿勢
 - [mujoco/2-integrators](src/lectures/integrators/text.mdx)：第 2 講，比較六種數值積分器的能量誤差、精度階數與 stiffness
 - [mujoco/3-optimization](src/lectures/optimization/text.mdx)：第 3 講，用 KKT 條件與 Newton 法找出機器人站著不動的姿勢
+- [mujoco/4-lqr](src/lectures/lqr/text.mdx)：第 4 講，用 LQR 算出回授，讓機器人被推也不倒
 
 ### 硬體
 
