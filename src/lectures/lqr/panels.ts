@@ -94,16 +94,16 @@ export function linearFigure() {
   show();
 }
 
-/** A cart-pole that recovers, or fails to, from a tilt of 5°. Plays again and again. */
-function replay(seconds: number) {
+/** A cart-pole let go from a tilt, played again and again at `speed` times real time. */
+function replay(seconds: number, speed = 1) {
   let states: number[][] = [], torques: number[] = [], time = 0;
-  const steps = Math.round(seconds / DT), PAUSE = 0.8;
+  const steps = Math.round(seconds / DT), PAUSE = 0.8 * speed;
   return {
     get states() { return states; },
     get torques() { return torques; },
     get now() { return min(steps, Math.floor(time / DT)); },
-    use(K: number[]) {
-      states = [[0, 5 * DEGREE, 0, 0]];
+    use(K: number[], tilt: number) {
+      states = [[0, tilt, 0, 0]];
       torques = [];
       for (let i = 0; i < steps; i++) {
         const x = states[i], u = max(-MAX_TORQUE, min(MAX_TORQUE, feedback(K, x)));
@@ -112,26 +112,33 @@ function replay(seconds: number) {
       }
     },
     again() { time = 0; },
-    advance(passed: number) { time = time > seconds + PAUSE ? 0 : time + passed; },
+    advance(passed: number) { time = time > seconds + PAUSE ? 0 : time + passed * speed; },
   };
 }
 
 /** `metres` is the width of the view. It follows a cart that drives away; marks every 0.1 m show the motion. */
-function drawCart(id: string, [s, tilt]: number[], metres: number) {
-  const { g, w, h } = canvas(id), k = min(w / metres, (h - 50) / (LENGTH + RADIUS)), y = h - 18 - k * RADIUS, edge = (0.3 * w) / k, centre = s - max(-edge, min(edge, s)), at = (m: number) => w / 2 + k * (m - centre), x = at(s), top: Point = [x + k * LENGTH * sin(tilt), y - k * LENGTH * cos(tilt)];
-  g.lineWidth = 1; g.strokeStyle = '#444'; segment(g, [0, y + k * RADIUS], [w, y + k * RADIUS]);
-  for (let m = Math.ceil((centre - w / k / 2) * 10); m < (centre + w / k / 2) * 10; m++) segment(g, [at(m / 10), y + k * RADIUS], [at(m / 10), y + k * RADIUS + 6]);
-  g.setLineDash([3, 5]); segment(g, [at(0), y + k * RADIUS], [at(0), 12]); g.setLineDash([]);
-  g.fillStyle = '#24272b'; g.strokeStyle = '#666'; g.lineWidth = 2; disc(g, [x, y], k * RADIUS, true);
-  g.strokeStyle = WHITE; g.lineWidth = 5; segment(g, [x, y], top);
-  g.fillStyle = WHITE; disc(g, [x, y], 4); disc(g, top, 10);
+function drawCart(id: string, state: number[], metres: number, ghost?: number[]) {
+  const { g, w, h } = canvas(id), k = min(w / metres, (h - 50) / (LENGTH + RADIUS)), y = h - 18 - k * RADIUS, ground = y + k * RADIUS;
+  const edge = (0.3 * w) / k, centre = state[0] - max(-edge, min(edge, state[0])), at = (m: number) => w / 2 + k * (m - centre);
+  g.lineWidth = 1; g.strokeStyle = '#444'; segment(g, [0, ground], [w, ground]);
+  for (let m = Math.ceil((centre - w / k / 2) * 10); m < (centre + w / k / 2) * 10; m++) segment(g, [at(m / 10), ground], [at(m / 10), ground + 6]);
+  g.setLineDash([3, 5]); segment(g, [at(0), ground], [at(0), 12]); g.setLineDash([]);
+  const cart = ([s, tilt]: number[], color: string) => {
+    const x = at(s), top: Point = [x + k * LENGTH * sin(tilt), y - k * LENGTH * cos(tilt)], turn = s / RADIUS, spoke: Point = [k * RADIUS * 0.8 * sin(turn), -k * RADIUS * 0.8 * cos(turn)];
+    g.fillStyle = '#24272b'; g.strokeStyle = '#666'; g.lineWidth = 2; disc(g, [x, y], k * RADIUS, true);
+    segment(g, [x - spoke[0], y - spoke[1]], [x + spoke[0], y + spoke[1]]);
+    g.strokeStyle = g.fillStyle = color; g.lineWidth = 5; segment(g, [x, y], top);
+    disc(g, [x, y], 4); disc(g, top, 11);
+  };
+  if (ghost) { g.globalAlpha = 0.5; cart(ghost, GREY); g.globalAlpha = 1; }
+  cart(state, WHITE);
 }
 
 interface Curve { values: number[]; color: string }
 /** Lines over time up to `now`, with the rest of each line dimmed. */
 function drawChart(id: string, curves: Curve[], { seconds, range: [lo, hi], ticks, unit, now }: { seconds: number; range: [number, number]; ticks: number[]; unit: string; now: number }) {
   const { g, w, h } = canvas(id), box: Box = { l: 52, r: w - 12, t: 10, b: h - 26 }, X = (i: number) => box.l + ((box.r - box.l) * i * DT) / seconds, Y = (v: number) => box.b - ((box.b - box.t) * (v - lo)) / (hi - lo);
-  axes(g, box, spread(0, seconds, seconds).map(t => [X(t / DT), `${t} s`]), ticks.map(t => [Y(t), signed(t) + unit]));
+  axes(g, box, [0, seconds / 2, seconds].map(t => [X(t / DT), `${t} s`]), ticks.map(t => [Y(t), signed(t) + unit]));
   g.save(); g.beginPath(); g.rect(box.l, box.t - 4, box.r - box.l, box.b - box.t + 8); g.clip();
   for (const { values, color } of curves) {
     const points = values.map((v, i): Point => [X(i), Y(v)]);
@@ -143,23 +150,24 @@ function drawChart(id: string, curves: Curve[], { seconds, range: [lo, hi], tick
 
 const showGain = (id: string, K: number[]) => { $(id).textContent = `K = [ ${K.map(k => fixed(k, 2)).join(',  ')} ]`; };
 
-/** Section 4: what the tilt weight does to the gain, the tilt and the torque. */
+/** Section 4: a cart-pole that recovers with the chosen tilt weight, next to one with a tilt weight of 1. */
 export function weightFigure() {
-  const SECONDS = 3, player = replay(SECONDS);
+  const SHOWN = 1, START = 12 * DEGREE, mine = replay(1.5, 0.25), other = replay(1.5, 0.25);
   const show = () => {
     const weight = WEIGHTS[+input('weight').value], K = gainFor(weight);
-    player.use(K);
+    mine.use(K, START); mine.again();
+    other.use(gainFor(1), START); other.again();
     $('weightv').textContent = String(weight);
     showGain('weightK', K);
   };
-  input('weight').oninput = () => { show(); player.again(); };
+  input('weight').oninput = show;
   show();
   return (passed: number) => {
-    player.advance(passed);
-    const { states, torques, now } = player;
-    drawCart('weightCart', states[now], 0.55);
-    drawChart('weightTilt', [{ values: states.map(x => x[1] / DEGREE), color: WHITE }], { seconds: SECONDS, range: [-2, 5.5], ticks: [0, 5], unit: '°', now });
-    drawChart('weightTorque', [{ values: torques, color: GREEN }], { seconds: SECONDS, range: [-1.2, 2.8], ticks: [-1, 0, 1, 2], unit: '', now });
+    mine.advance(passed); other.advance(passed);
+    const { now } = mine, curves = (of: (r: typeof mine) => number[], color: string) => [{ values: of(other), color: GREY }, { values: of(mine), color }];
+    drawCart('weightCart', mine.states[now], 0.6, other.states[now]);
+    drawChart('weightTilt', curves(r => r.states.map(x => x[1] / DEGREE), WHITE), { seconds: SHOWN, range: [-4, 13], ticks: [0, 5, 10], unit: '°', now });
+    drawChart('weightTorque', curves(r => r.torques, GREEN), { seconds: SHOWN, range: [-1.5, 6.5], ticks: [0, 2, 4, 6], unit: '', now });
   };
 }
 
@@ -170,7 +178,7 @@ export function horizonFigure() {
   const show = () => {
     // finer near zero, where the gain changes most
     n = Math.round(SHOWN * (+input('ahead').value / 100) ** 2);
-    player.use(all[max(0, n - 1)]);
+    player.use(all[max(0, n - 1)], 5 * DEGREE);
     const growth = max(...poles(all[max(0, n - 1)]).map(([re, im]) => Math.hypot(re, im)));
     $('aheadv').textContent = `${(max(1, n) * DT).toFixed(2)} s`;
     $('aheadNow').textContent = abs(player.states.at(-1)![1]) > 1 ? 'It falls.' : growth > 1 ? 'It stays up, but drives away.' : n < 400 ? 'It recovers, but K still changes.' : 'K has settled. This is the LQR gain.';

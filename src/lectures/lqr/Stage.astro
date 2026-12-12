@@ -31,8 +31,8 @@ const LINES = [['position', '#4a8fe7'], ['tilt', '#fff'], ['speed', '#e0662f'], 
   <div class="now"><p id="linearNow" aria-live="polite"></p></div>
 </div>
 <div class="panel" id="weightPanel" hidden>
-  <h3>Recovering from a tilt of 5°</h3>
-  <canvas class="cart" id="weightCart" role="img" aria-label="A cart-pole that returns to upright"></canvas>
+  <h3>Recovering from a tilt of 12°, at a quarter of the real speed<br /><span class="legend" style="--c:#fff"><i></i>your tilt weight</span><span class="legend" style="--c:#a3a3a3"><i></i>tilt weight 1</span></h3>
+  <canvas class="cart" id="weightCart" role="img" aria-label="Two cart-poles that return to upright, one with your tilt weight and one with weight 1"></canvas>
   <div class="pair">
     <figure><figcaption>Tilt</figcaption><canvas id="weightTilt" role="img" aria-label="Tilt over time"></canvas></figure>
     <figure><figcaption>Wheel torque (Nm)</figcaption><canvas id="weightTorque" role="img" aria-label="Wheel torque over time"></canvas></figure>
