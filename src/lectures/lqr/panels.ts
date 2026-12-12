@@ -196,42 +196,43 @@ export function horizonFigure() {
   };
 }
 
-/** Section 6: how each part of an error grows or shrinks, with the motors off and with feedback. */
+/** Section 6: the cart-pole with the motors off or with feedback, and its four poles as bars that start at 1. */
 export function poleFigure() {
-  const K = gainFor(10), STEPS = 100, TOP = 2.5;
-  let on = false, part = 0;
-  const show = () => {
+  const K = gainFor(10), LOW = 0.5, HIGH = 1.25, player = replay(1, 0.25);
+  let sizes: number[] = [];
+  const show = (on: boolean) => {
+    const used = on ? K : [0, 0, 0, 0];
+    player.use(used, 5 * DEGREE); player.again();
+    sizes = poles(used).map(([re, im]) => Math.hypot(re, im)).sort((a, b) => b - a);
     $('polesOff').setAttribute('aria-pressed', String(!on));
     $('polesOn').setAttribute('aria-pressed', String(on));
-    $('polesNow').textContent = on ? 'All four are smaller than 1: every error shrinks.' : 'One is larger than 1: the robot falls.';
+    $('polesNow').textContent = on ? 'All four are below 1: the robot returns.' : 'One is above 1: the robot falls.';
   };
-  $('polesOff').onclick = () => { on = false; show(); };
-  $('polesOn').onclick = () => { on = true; show(); };
-  show();
+  $('polesOff').onclick = () => show(false);
+  $('polesOn').onclick = () => show(true);
+  show(false);
   return (passed: number) => {
-    part = on ? min(1, part + passed / 1.2) : max(0, part - passed / 1.2);
-    const all = poles(K.map(v => v * part * part * (3 - 2 * part))), color = (size: number) => (size > 1.0005 ? ORANGE : size < 0.9995 ? GREEN : WHITE);
-
-    const { g, w, h } = canvas('errorFig'), box: Box = { l: 58, r: w - 14, t: 12, b: h - 46 }, X = (k: number) => box.l + ((box.r - box.l) * k) / STEPS, Y = (v: number) => box.b - ((box.b - box.t) * v) / TOP;
-    axes(g, box, [0, 20, 40, 60, 80, 100].map(k => [X(k), k]), [0, 1, 2].map(v => [Y(v), v]));
-    g.textAlign = 'center'; g.fillText('steps of 10 ms', (box.l + box.r) / 2, h - 16);
-    g.save(); g.translate(8, (box.t + box.b) / 2); g.rotate(-PI / 2); g.fillText('size of the error', 0, 0); g.restore();
-    const groups = new Map<string, number[]>();
-    all.map(([re, im]) => Math.hypot(re, im)).forEach(size => { const name = size.toFixed(2); groups.set(name, [...(groups.get(name) ?? []), size]); });
-    g.font = font(15, '700'); g.textAlign = 'left'; g.textBaseline = 'bottom';
-    for (const [name, sizes] of groups) {
-      const [size] = sizes, points: Point[] = [];
-      for (let k = 0; k <= STEPS && size ** k <= TOP; k++) points.push([X(k), Y(size ** k)]);
-      path(g, { color: color(size) }, points, 3);
-      // where the curve has doubled or halved; lower on a steep one, so that its label stays clear of the next curve
-      const k = min(70, abs(Math.log(size < 0.85 ? 4 : 2) / Math.log(size))), at: Point = [X(k), Y(size ** k)];
-      g.fillStyle = color(size); disc(g, at, 4);
-      g.fillText(`× ${name}${sizes.length > 1 ? ' (two)' : ''}`, at[0] + 9, at[1] - 5);
-    }
-
-    const { g: c, w: side, h: tall } = canvas('circleFig'), O: Point = [side / 2, tall / 2], r = min(side, tall) / 2 / 1.25;
-    c.strokeStyle = '#444'; c.lineWidth = 1; segment(c, [0, O[1]], [side, O[1]]); segment(c, [O[0], 0], [O[0], tall]);
-    c.strokeStyle = GREY; c.lineWidth = 1.5; c.beginPath(); c.arc(...O, r, 0, 7); c.stroke();
-    all.forEach(([re, im]) => { c.fillStyle = color(Math.hypot(re, im)); disc(c, [O[0] + r * re, O[1] - r * im], 4); });
+    player.advance(passed);
+    drawCart('poleCart', player.states[player.now], 0.9);
+    const { g, w, h } = canvas('poleFig'), X = (v: number) => (w * (v - LOW)) / (HIGH - LOW), one = X(1), top = 34, row = (h - top) / 4;
+    g.globalAlpha = 0.12;
+    g.fillStyle = GREEN; g.fillRect(0, top, one, h - top);
+    g.fillStyle = ORANGE; g.fillRect(one, top, w - one, h - top);
+    g.globalAlpha = 1;
+    g.font = font(15, '700'); g.textBaseline = 'middle';
+    g.fillStyle = GREEN; g.textAlign = 'left'; g.fillText('below 1: shrinks', 0, 14);
+    g.fillStyle = ORANGE; g.textAlign = 'right'; g.fillText('above 1: grows', w, 14);
+    g.fillStyle = WHITE; g.textAlign = 'center'; g.fillText('1', one, 14);
+    g.strokeStyle = WHITE; g.lineWidth = 1.5; segment(g, [one, top - 8], [one, h]);
+    sizes.forEach((size, i) => {
+      const y = top + row * (i + 0.5), side = size > 1.0005 ? 1 : size < 0.9995 ? -1 : 0;
+      g.strokeStyle = g.fillStyle = side > 0 ? ORANGE : side < 0 ? GREEN : WHITE;
+      g.lineWidth = 8; segment(g, [one, y], [X(size), y]);
+      disc(g, [X(size), y], 7);
+      g.textAlign = side < 0 ? 'right' : 'left';
+      g.fillText(`× ${size.toFixed(2)}`, X(size) + (side < 0 ? -14 : 14), y);
+      g.textAlign = 'left'; g.fillStyle = side > 0 ? ORANGE : WHITE;
+      g.fillText(`pole ${i + 1}${side > 0 ? ': the fall' : ''}`, 10, y);
+    });
   };
 }

@@ -113,55 +113,62 @@ $A_d$ and $B_d$ are the same kind of derivative, taken of one RK4 step from lect
 
 ## 4. Say what you want
 
-The controller itself is one line:
+The controller is one line:
 
 $$
-u = -K x
+u = -Kx
 $$
 
-$K$ holds four numbers, one for each state. It works like the PD control of lecture 1, on position and tilt at the same time. The numbers in $K$ are negative, so a forward tilt gives a forward torque, as in section 2.
-
-Four numbers are hard to tune by hand, because each one affects everything. LQR turns the question around. You say what you care about, and the computer finds the best $K$. "Best" means the lowest total cost:
+$K$ holds one number for each state. Four numbers are hard to tune by hand, so LQR asks what you care about, and computes the $K$ with the lowest total cost:
 
 $$
 J = \sum_{k=0}^{\infty} x_k^T Q\, x_k + u_k^T R\, u_k
 $$
 
-- $Q$: the price of each error. It holds one weight for each state.
-- $R$: the price of using torque.
+- $Q$: the price of each error
+- $R$: the price of torque
 
-Both are multiplied by a square, so twice the error costs four times as much.
-
-So you choose $Q$ and $R$. You do not choose $K$.
+You choose $Q$ and $R$. The computer finds $K$.
 
 ### Try it
 
-Here $R = 1$, and every error has weight 1 except the tilt, whose weight you choose.
+$Q$ has one number for each state:
 
-Raise **Tilt weight**. Your pole now returns before the grey one, and uses more torque to do it.
+$$
+Q = \begin{bmatrix} 1 & & & \\ & w & & \\ & & 1 & \\ & & & 1 \end{bmatrix}
+\begin{array}{l} \text{position} \\ \text{tilt} \\ \text{speed} \\ \text{tilt speed} \end{array}
+$$
 
-Only the ratio between $Q$ and $R$ matters.
+We assume both wheels get the same torque, so $R$ is a single number. We choose $R = 1$, because only the ratio between $Q$ and $R$ matters.
 
-The name says it all: **linear** model, **quadratic** cost, and a **regulator**, which brings the state to zero.
+The slider **Tilt weight** is $w$: how much a tilt matters. Raise it. Your pole returns before the grey one, but uses more torque.
+
+That is LQR: a **linear** model, a **quadratic** cost, and a **regulator**, which brings the state to zero.
 
 </Section>
 
 <Section step={5}>
 
-## 5. Where K comes from
+## 5. From Q and R to K
 
-The cost adds up forever. The trick is to start at the end and work backward.
+Every 10 ms the robot needs a torque, and $u = -Kx$ gives it one. So we compute $K$ once, before the robot starts.
 
-Let $x^T P x$ be the cost still to come from state $x$, if every later step is the best one. This is the **cost-to-go**.
+The torque now changes every later cost, so we work backward from the end. At each step we keep the **cost-to-go**: the lowest cost still left to pay, from this step to the end. A larger error leaves more to pay:
 
-1. At the last step, only the present error costs: $P = Q$.
-2. One step earlier, choose the torque with the lowest cost now plus cost-to-go after. That gives a gain:
+$$
+\text{cost-to-go} = x^T P x
+$$
+
+$P$ does not depend on $x$, so one matrix covers every state.
+
+1. At the last step, $P = Q$.
+2. One step earlier, the torque with the lowest cost uses
 
 $$
 K = (R + B_d^T P B_d)^{-1} B_d^T P A_d
 $$
 
-3. Put this step into the cost-to-go:
+3. Update the cost-to-go:
 
 $$
 P \leftarrow Q + A_d^T P A_d - A_d^T P B_d K
@@ -169,48 +176,41 @@ $$
 
 4. Repeat 2 and 3 until $P$ stops changing. The last $K$ is the answer.
 
-The equation that the final $P$ satisfies is the **Riccati equation**.
+The final $P$ solves the **Riccati equation**.
 
 ### How far to look ahead
 
 Each repeat looks one step further ahead. Drag **Look ahead**:
 
-- **Under 0.1 s**, the robot falls. The controller does not see the fall coming, so it saves torque.
-- **Under 0.5 s**, it stays up but drives away. The position changes slowly, so in a short time it hardly costs anything.
-- **Over 4 s**, $K$ stops changing. Looking further makes no difference.
+- **Under 0.1 s**, the robot falls. It does not see the fall coming.
+- **Under 0.5 s**, it stays up but drives away. The position changes too slowly to matter yet.
+- **Over 4 s**, $K$ no longer changes.
 
 </Section>
 
 <Section step={6}>
 
-## 6. Check it: the poles
+## 6. Will it stay up?
 
-Did it work? Look at what one step does to an error.
+We have a $K$. Does it keep the robot up? We can check before we run anything.
 
-An error has four parts. Every 10 ms, each part is multiplied by its own number:
-
-| Number | After each step | The error |
-| --- | --- | --- |
-| 1.10 | 1 → 1.10 → 1.21 → 1.33 | grows |
-| 1 | 1 → 1 → 1 → 1 | stays |
-| 0.72 | 1 → 0.72 → 0.52 → 0.37 | shrinks |
-
-These numbers are the **poles**. The robot returns to upright only if all four are smaller than 1.
-
-- **Motors off**: one pole is 1.10. That is the robot falling. Two are 1: if you move the robot aside, nothing brings it back.
-- **Feedback**: all four are smaller than 1. The robot returns to upright, and to where it started.
-
-### How to find them
-
-One step of the controlled robot is
+With feedback, every step multiplies the error by the same matrix:
 
 $$
 x_{k+1} = (A_d - B_d K)\, x_k
 $$
 
-The poles are the eigenvalues of the matrix $A_d - B_d K$.
+The eigenvalues of this matrix are the **poles**. They are not the numbers in $K$, but they change with $K$. A 4 × 4 matrix has four, and each one multiplies a part of the error:
 
-A pole can be a complex number. Then that part of the error also swings back and forth, and its distance from zero is what counts. All points at distance 1 form the **unit circle**, so the rule becomes: every pole must be inside.
+- **Above 1**: that part grows in every step.
+- **Below 1**: it shrinks to zero.
+
+So the robot returns only if all four are below 1. Compare:
+
+- **Motors off**: one pole is 1.10. The fall gets 10% larger every step.
+- **Feedback**: all four are below 1. The robot comes back.
+
+A pole can be a complex number. Then its size must be below 1. This is called being inside the **unit circle**.
 
 </Section>
 
