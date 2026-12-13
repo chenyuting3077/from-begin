@@ -67,6 +67,23 @@ $m_w$ and $I_w$ are the mass and spin inertia of the wheels, $I_b$ the inertia o
 
 </details>
 
+<details>
+<summary>Where the inertia of the body comes from</summary>
+
+Inertia says how hard it is to turn something. The body is made of several parts: the trunk, the thighs and the calves. Each part $i$ has its own inertia $I_i$ around its own centre of mass.
+
+But they all turn together around one common centre. The further a part is from it, the harder it is to turn. This is the **parallel axis theorem**:
+
+$$
+I_b = \sum_i \left(I_i + m_i\,d_i^2\right)
+$$
+
+$m_i$ is the mass of part $i$, and $d_i$ the distance from its centre of mass to the common one, seen from the side.
+
+The same rule gives $c$: the body really turns around the axle, which is $\ell$ away. That adds $M\ell^2$.
+
+</details>
+
 </Section>
 
 <Section step={3}>
@@ -99,13 +116,30 @@ $A$ also tells how much time there is. With the motors off, any tilt grows 2.7 t
 
 ### From one command to the next
 
-The controller sets a torque, holds it for 10 ms, then measures again. So it needs the state one step later:
+The controller sets a torque, holds it for 10 ms, then measures again. Holding a command until the next one is called a **zero-order hold**. So the controller needs the state one step later:
 
 $$
 x_{k+1} = A_d\, x_k + B_d\, u_k
 $$
 
-$A_d$ and $B_d$ are the same kind of derivative, taken of one RK4 step from lecture 2.
+$A_d$ and $B_d$ are the same kind of derivative, taken of one RK4 step from lecture 2, with $u$ held constant.
+
+<details>
+<summary>Can one torque correct four numbers?</summary>
+
+There is only one input, but the state has four numbers. Still, the torque reaches all of them: it changes the speeds, and the speeds change the position and the tilt.
+
+To check this, look at what one torque has done after one, two, three and four steps:
+
+$$
+\begin{bmatrix} B_d & A_d B_d & A_d^2 B_d & A_d^3 B_d \end{bmatrix}
+$$
+
+If the four columns point in four independent directions (the **rank** is 4), then four torques in a row can bring the model to any state. It is **controllable**. This one is.
+
+But this does not say how large the torques must be. The motors may still be too weak.
+
+</details>
 
 </Section>
 
