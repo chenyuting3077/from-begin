@@ -19,9 +19,9 @@ const { cosh, sinh, exp, floor } = Math;
 export const stepTime = (gait: Gait) => gait.single + gait.double;
 
 /** Position and speed of the body after `t` seconds while the ground keeps pushing at `push`. */
-export const pendulum = (position: number, speed: number, push: number, t: number): [position: number, speed: number] => {
-  const e = position - push, C = cosh(OMEGA * t), D = sinh(OMEGA * t);
-  return [push + C * e + (D * speed) / OMEGA, OMEGA * D * e + C * speed];
+export const pendulum = (position: number, speed: number, push: number, t: number, w = OMEGA): [position: number, speed: number] => {
+  const e = position - push, C = cosh(w * t), D = sinh(w * t);
+  return [push + C * e + (D * speed) / w, w * D * e + C * speed];
 };
 
 /** How far the free foot has come, from 0 to 1, and how high it is, at the part `u` of its flight. */

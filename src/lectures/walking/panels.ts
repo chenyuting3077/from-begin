@@ -1,11 +1,11 @@
-/** The figures of sections 2 to 6. */
+/** The figures of sections 2 to 5, 7 and 9. */
 import { axes, canvas, disc, font, path, segment, type Box } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { arrow, label, measure, named, press } from '../../lib/figure';
 import { signed } from '../../lib/format';
 import type { Point } from '../../lib/svg';
-import { DEFAULT, FOOT, HEIGHT, OMEGA, SPACING, pendulum, stepTime, swing, walk, type Gait } from './gait';
+import { DEFAULT, FOOT, GRAVITY, HEIGHT, OMEGA, SPACING, pendulum, stepTime, swing, walk, type Gait } from './gait';
 
 /** All walks play at this part of the real speed. */
 export const SLOW = 0.25;
@@ -79,17 +79,17 @@ export function timingFigure() {
   };
 }
 
-/** A view from the side that is `metres` wide, with the ground near the bottom. */
-function side(id: string, metres: number, centre = 0) {
-  const { g, w, h } = canvas(id), k = min(w / metres, (h - 70) / (HEIGHT + 0.03)), ground = h - 34, X = (x: number) => w / 2 + k * (x - centre), Y = (z: number) => ground - k * z;
+/** A view from the side that is `metres` wide and has room for a body `most` metres above the ground. */
+function side(id: string, metres: number, centre = 0, most = HEIGHT) {
+  const { g, w, h } = canvas(id), k = min(w / metres, (h - 70) / (most + 0.03)), ground = h - 34, X = (x: number) => w / 2 + k * (x - centre), Y = (z: number) => ground - k * z;
   g.strokeStyle = '#444'; g.lineWidth = 1; segment(g, [0, ground], [w, ground]);
   const foot = (x: number, color: string, z = 0) => {
     g.fillStyle = color; g.beginPath(); g.roundRect(X(x - FOOT.length / 2), Y(z) - 12, k * FOOT.length, 12, 4); g.fill();
   };
-  const height = () => {
-    g.strokeStyle = '#333'; g.lineWidth = 1; g.setLineDash([3, 5]); segment(g, [24, Y(HEIGHT)], [w, Y(HEIGHT)]); g.setLineDash([]);
-    measure(g, [24, Y(HEIGHT)], [24, ground]);
-    named(g, 'height', 'h', [62, (Y(HEIGHT) + ground) / 2], GREY);
+  const height = (tall = HEIGHT) => {
+    g.strokeStyle = '#333'; g.lineWidth = 1; g.setLineDash([3, 5]); segment(g, [24, Y(tall)], [w, Y(tall)]); g.setLineDash([]);
+    measure(g, [24, Y(tall)], [24, ground]);
+    named(g, 'height', 'h', [62, (Y(tall) + ground) / 2], GREY);
   };
   return { g, w, h, k, ground, X, Y, foot, height };
 }
@@ -98,26 +98,27 @@ function side(id: string, metres: number, centre = 0) {
 export function fallFigure() {
   const GONE = 0.12;
   let running = false, time = 0;
-  const start = () => +input('ahead').value / 100;
+  const start = () => +input('ahead').value / 100, tall = () => +input('tall').value / 100, rate = () => Math.sqrt(GRAVITY / tall());
+  const gone = () => Math.acosh(GONE / abs(start())) / rate();
   const show = () => {
     running = false; time = 0;
-    const cm = +input('ahead').value, acceleration = OMEGA ** 2 * start();
+    const cm = +input('ahead').value, acceleration = rate() ** 2 * start();
+    $('tallv').textContent = `${input('tall').value} cm`;
     $('aheadv').textContent = `${signed(cm)} cm`;
-    $('fallNow').textContent = cm ? `It accelerates ${cm > 0 ? 'forward' : 'backward'}, at ${abs(acceleration).toFixed(1)} m/s².` : 'Exactly above the foot: no acceleration.';
+    $('fallNow').textContent = cm ? `It accelerates ${cm > 0 ? 'forward' : 'backward'}, at ${abs(acceleration).toFixed(1)} m/s². It is ${100 * GONE} cm away after ${gone().toFixed(2)} s.` : 'Exactly above the foot: no acceleration.';
   };
-  input('ahead').oninput = show;
+  input('ahead').oninput = input('tall').oninput = show;
   $('letGo').onclick = () => { running = true; time = 0; };
   show();
   return (passed: number) => {
     if (running) time += passed * SLOW;
-    let [x] = pendulum(start(), 0, 0, time);
+    let [x] = pendulum(start(), 0, 0, time, rate());
     if (abs(x) > GONE) {
-      const left = time - Math.acosh(GONE / abs(start())) / OMEGA;
       x = Math.sign(x) * GONE;
-      if (left > 0.2) { running = false; time = 0; }
+      if (time > gone() + 0.2) { running = false; time = 0; }
     }
-    const { g, X, Y, foot, ground, height } = side('fallFig', 0.36), at: Point = [X(x), Y(HEIGHT)], drive = OMEGA ** 2 * x * 22;
-    height();
+    const { g, X, Y, foot, ground, height } = side('fallFig', 0.44, 0, 0.4), at: Point = [X(x), Y(tall())], drive = rate() ** 2 * x * 22;
+    height(tall());
     g.setLineDash([3, 5]); g.strokeStyle = '#444'; g.lineWidth = 1; segment(g, [X(0), ground], [X(0), 10]); g.setLineDash([]);
     foot(0, GREEN);
     g.strokeStyle = GREY; g.lineWidth = 4; segment(g, [X(0), ground - 12], at);
@@ -137,7 +138,46 @@ export function fallFigure() {
   };
 }
 
-/** Section 4: the reader moves the push below the foot, and the body accelerates. */
+/** Section 4: a body that starts behind the foot, and the two parts that add up to its motion. */
+export function speedFigure() {
+  const START = -0.03, END = 0.8, GONE = 0.12, RIGHT = -OMEGA * START;
+  let time = 0;
+  /** The right speed is not a whole number of cm/s; the slider snaps to it. */
+  const speed = () => { const v = +input('begin').value / 100; return abs(v - RIGHT) < 0.005 ? RIGHT : v; };
+  const grows = (t: number) => ((START + speed() / OMEGA) / 2) * Math.exp(OMEGA * t), fades = (t: number) => ((START - speed() / OMEGA) / 2) * Math.exp(-OMEGA * t);
+  const show = () => {
+    time = 0;
+    $('beginv').textContent = `${input('begin').value} cm/s`;
+    $('speedNow').textContent = speed() === RIGHT ? 'Just right: the body stops above the foot.' : speed() < RIGHT ? 'Too slow: the body falls backward.' : 'Too fast: the body falls forward.';
+  };
+  input('begin').oninput = show;
+  show();
+  return (passed: number) => {
+    time += passed * SLOW;
+    const times = Array.from({ length: 201 }, (_, i) => (i * END) / 200), lost = times.find(t => abs(grows(t) + fades(t)) > GONE) ?? END;
+    if (time > lost + 0.2) time = 0;
+    const t = min(time, lost), x = grows(t) + fades(t), v = OMEGA * (grows(t) - fades(t));
+    const { g, X, Y, foot, ground } = side('speedSide', 0.36), at: Point = [X(x), Y(HEIGHT)];
+    g.setLineDash([3, 5]); g.strokeStyle = '#444'; g.lineWidth = 1; segment(g, [X(0), ground], [X(0), 10]); g.setLineDash([]);
+    foot(0, GREEN);
+    g.strokeStyle = GREY; g.lineWidth = 4; segment(g, [X(0), ground - 12], at);
+    g.fillStyle = WHITE; disc(g, at, 13);
+    const from = at[0] + Math.sign(v) * 16, to = from + max(-80, min(80, v * 260));
+    if (abs(v) > 0.02) { arrow(g, [from, at[1]], [to, at[1]], WHITE); label(g, 'speed', [(from + to) / 2, at[1] - 22], WHITE); }
+    g.fillStyle = BLUE; disc(g, [X(0), ground], 7);
+    named(g, 'ground pushes here', 'p', [X(0), ground + 20], BLUE);
+
+    const { g: c, w, h } = canvas('partsFig'), box: Box = { l: 66, r: w - 12, t: 10, b: h - 44 }, TX = (s: number) => box.l + ((box.r - box.l) * s) / END, V = (m: number) => box.b - ((box.b - box.t) * (m + GONE)) / (2 * GONE);
+    axes(c, box, [0, 0.2, 0.4, 0.6, 0.8].map(s => [TX(s), `${s} s`]), [-0.1, -0.05, 0, 0.05, 0.1].map(m => [V(m), `${signed(m * 100)} cm`]));
+    c.textAlign = 'center'; c.fillText('time', (box.l + box.r) / 2, h - 16);
+    c.save(); c.beginPath(); c.rect(box.l, box.t, box.r - box.l, box.b - box.t); c.clip();
+    for (const [f, color, width] of [[fades, GREY, 2], [grows, ORANGE, 2], [(s: number) => grows(s) + fades(s), WHITE, 3]] as const) path(c, { color }, times.map((s): Point => [TX(s), V(f(s))]), width);
+    c.fillStyle = WHITE; disc(c, [TX(t), V(x)], 6);
+    c.restore();
+  };
+}
+
+/** Section 5: the reader moves the push below the foot, and the body accelerates. */
 export function pushFigure() {
   const values = () => {
     const x = +input('where').value / 100, p = +input('pushAt').value / 100;
@@ -170,7 +210,7 @@ export function pushFigure() {
   };
 }
 
-/** Section 5: the body over the next steps, when it starts with the planned speed or with a slightly different one. */
+/** Section 7: the body over the next steps, when it starts with the planned speed or with a slightly different one. */
 export function aheadFigure() {
   const gait = SHOWN, T = stepTime(gait), STEPS = 6, END = STEPS * T, LOST = 0.1, first = walk(gait, 0).body;
   const extra = () => (first.vx * +input('speed').value) / 100;
@@ -213,7 +253,7 @@ export function aheadFigure() {
   };
 }
 
-/** Section 6: the path of the free foot, and its speed. */
+/** Section 9: the path of the free foot, and its speed. */
 export function swingFigure() {
   const TRAVEL = 0.08, TIME = DEFAULT.single, GHOSTS = 10;
   let smooth = true, time = 0;

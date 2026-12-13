@@ -55,17 +55,93 @@ Drag the body forward: it accelerates forward. Press **Let go**: the further it 
 
 This is the pole of lecture 4 again, the **linear inverted pendulum**. To catch it, the robot must move $p$: a little under the foot, or further with the next step.
 
+How fast it falls has a short name, $\omega$:
+
+$$
+\ddot{c} = \omega^2\,(c - p), \qquad \omega = \sqrt{\frac{g}{h}}
+$$
+
+Change **Height**. A low body has a larger $\omega$: it falls faster, as a short stick is harder to balance than a long one. A high body leaves more time for the next step. But a slower fall alone does not make a walk stable.
+
+<details>
+<summary>Where does the equation come from?</summary>
+
+Two forces act on the robot: gravity, and the push of the ground. The push has a part that points up, $F_z$, and a part that points forward, $F_x$. $m$ is the mass of the robot.
+
+1. The body stays at the same height, so the ground carries all of the weight: $F_z = mg$.
+2. Only $F_x$ accelerates the body forward: $F_x = m\,\ddot{c}$.
+3. The robot does not start to spin, so the push points from $p$ straight at the centre of mass: $\dfrac{F_x}{F_z} = \dfrac{c - p}{h}$.
+
+Put 1 and 2 into 3. The mass cancels:
+
+$$
+\frac{\ddot{c}}{g} = \frac{c - p}{h}
+$$
+
+So the equation is only true on flat ground, while the feet stay on it, the height stays the same, and the robot hardly swings its arms or its body.
+
+</details>
+
 </Section>
 
 <Section step={4}>
 
-## 4. Where the ground pushes
+## 4. The speed that does not fall
+
+Now the body starts 3 cm behind the foot, and moves toward it. Change **Start speed**:
+
+- **Too slow**: it turns around, and falls backward.
+- **Too fast**: it passes over the foot, and falls forward.
+- **Just right**: it gets slower and slower, and stops above the foot.
+
+Why is there only one right speed? The motion is the sum of two parts:
+
+$$
+c - p = \underbrace{a\,e^{\omega t}}_{\text{grows}} + \underbrace{b\,e^{-\omega t}}_{\text{fades}}
+$$
+
+- $t$: the time since the start
+- $a$, $b$: how large each part is at the start. The start position and speed decide this.
+
+If $a$ is not 0, the growing part wins in the end, and the body falls. The right speed makes $a = 0$:
+
+$$
+\dot{c} = -\omega\,(c - p)
+$$
+
+The further the body is from the foot, the faster it must come.
+
+<details>
+<summary>Compute the next moment</summary>
+
+Add up the two parts to get the position and the speed after a time $\Delta t$:
+
+$$
+\begin{aligned}
+c^+ &= p + \cosh(\omega\Delta t)\,(c - p) + \frac{\sinh(\omega\Delta t)}{\omega}\,\dot{c} \\
+\dot{c}^+ &= \omega\sinh(\omega\Delta t)\,(c - p) + \cosh(\omega\Delta t)\,\dot{c}
+\end{aligned}
+$$
+
+$\cosh$ and $\sinh$ are short names for half the sum and half the difference of $e^x$ and $e^{-x}$.
+
+The integrators of lecture 2 make a small error in each step. This has none, as long as $p$ stays in the same place during $\Delta t$.
+
+</details>
+
+</Section>
+
+<Section step={5}>
+
+## 5. Where the ground pushes
 
 When you stand, the ground pushes up on your whole sole. Lean forward, and it pushes harder under your toes.
 
 We replace all of this by one push at one point: the average place, where harder pushes count more. This is $p$, the **zero moment point** (ZMP).
 
-The robot moves $p$ with its ankles. Drag **Push**: it steers the body.
+The robot moves $p$ with its ankles. When an ankle presses the toes down, $p$ moves toward the toes. When it lets them go, $p$ moves back to the heel.
+
+Move **Push**, and see how it steers the body:
 
 - $p$ behind the body: it accelerates forward.
 - $p$ ahead of the body: it accelerates backward.
@@ -75,6 +151,23 @@ But the ground can only push where there is a foot, so $p$ stops at the heel and
 ### Try it
 
 Move the body past the toe, 5 cm ahead. Can the push still bring it back?
+
+<details>
+<summary>Does the robot fall forward, or push itself forward?</summary>
+
+Both, and they belong together. Only the ground can push the robot forward: the foot pushes the ground back, and the ground pushes the robot forward. On ice, this does not work.
+
+But the push points at the body. So it only points forward when the body is ahead of $p$, and then the body also falls forward. To start a walk:
+
+1. Move $p$ back toward the heel. Now the body is ahead of it.
+2. The body falls forward, and the ground pushes it forward.
+3. The next foot lands in front, and catches it.
+
+Try it in the figure: put the body above the foot, at 0 cm, and move the push to the heel.
+
+People also push off with their toes. This model leaves that out, because it keeps the body at the same height.
+
+</details>
 
 <details>
 <summary>Where must the ground push?</summary>
@@ -89,28 +182,131 @@ If this $p$ is outside the foot, the foot tips over its edge.
 
 </details>
 
-</Section>
+<details>
+<summary>ZMP or centre of pressure?</summary>
 
-<Section step={5}>
+You will read both names. They ask two different questions:
 
-## 5. Plan more than one step
+- **Centre of pressure** (CoP): what is the average place of the push?
+- **Zero moment point** (ZMP): around which point does the push not try to tip the robot?
 
-In each step, the body starts behind the foot, passes over it, and ends ahead of it. Then the next foot takes over. This only works at the right speed:
+On flat ground, the answer is the same point.
 
-- **Too slow**: the body does not get over the foot, and falls backward.
-- **Too fast**: the body runs ahead of the feet, and falls forward.
-
-Change **Start speed** by half a percent. The first steps look fine, but the error keeps growing.
-
-So one good step is not enough. The planner looks at many steps together, and finds the motion that works for all of them.
-
-A real robot never has exactly the right speed. It also needs feedback, as in lecture 4.
+</details>
 
 </Section>
 
 <Section step={6}>
 
-## 6. Move the free foot
+## 6. How far from the edge
+
+From above, the push must stay inside one area, the **support polygon**:
+
+- **On one foot**: the sole
+- **On both feet**: both soles, and everything between them, as if a rubber band went around both feet
+
+So $p$ can be between the feet, where nothing touches the ground. It is only the average of two pushes.
+
+The **margin** is the distance from $p$ to the nearest edge. With a large margin, a small mistake does no harm. With no margin, the robot is about to tip over the edge.
+
+### Try it
+
+Choose **Both feet**, and put the push between them. Then choose **Left foot**. What must the robot do before it lifts a foot?
+
+<details>
+<summary>Compute the margin</summary>
+
+Each edge $i$ has an arrow $a_i$ of length 1 that points out of the area. $p$ is inside if, for every edge,
+
+$$
+a_i^T p \le b_i
+$$
+
+$b_i$ says where the edge is. The margin is the smallest distance that is left:
+
+$$
+\mu = \min_i\,(b_i - a_i^T p)
+$$
+
+A negative $\mu$ means that $p$ is outside.
+
+A good margin is not enough for a good walk. The feet can still slip, and the motors can still be too weak.
+
+</details>
+
+</Section>
+
+<Section step={7}>
+
+## 7. Plan more than one step
+
+In section 4, the body stopped above the foot. In a walk it does not stop: it passes over the foot, and then the next foot takes over.
+
+Again, only one start speed is right. Change **Start speed** by half a percent. The first steps look fine, but the error keeps growing. This is the growing part of section 4.
+
+So one good step is not enough. The planner looks at many steps together, and finds the motion that works for all of them.
+
+</Section>
+
+<Section step={8}>
+
+## 8. A step that repeats by itself
+
+In section 7, a small error grew with every step. It does not have to.
+
+The simplest walker is a wheel without its rim. It rolls down a slope, and each spoke is one step:
+
+- **It gains speed** because it rolls downhill.
+- **It loses speed** each time a spoke hits the ground.
+
+Change **Start speed**. If the wheel is too fast, it loses more than it gains. If it is too slow, it gains more. So it always ends at the same speed, where both are equal.
+
+Then each step ends exactly as it began. This is a **fixed point**: not a pose that stays the same, but a step that does.
+
+### Repeating is not the same as stable
+
+Our planned walk repeats too, if it starts exactly right. The difference shows when the start is a little wrong:
+
+- **The wheel** comes back to its speed, like a ball at the bottom of a bowl. It is **stable**.
+- **Our walk** gets further and further away, like a ball on top of a hill. It is not stable.
+
+A real robot is always a little wrong. So it must measure its error and correct it all the time, with feedback as in lecture 4.
+
+<details>
+<summary>From one step to the next</summary>
+
+Between two hits, the wheel falls around the spoke on the ground, as the body does in section 3:
+
+$$
+\ddot{\theta} = \frac{g}{l}\sin\theta
+$$
+
+- $\theta$: how far this spoke leans from straight up
+- $l$: the length of a spoke
+
+When the next spoke hits the ground, only a part of the speed is left:
+
+$$
+\dot{\theta}^+ = \cos(2\alpha)\,\dot{\theta}^-
+$$
+
+$2\alpha$ is the angle between two spokes. $-$ and $+$ mean just before and just after the hit.
+
+Both together give the speed $v_{n+1}$ after the next hit from the speed $v_n$ after this one. $\gamma$ is the angle of the slope:
+
+$$
+v_{n+1} = \cos(2\alpha)\,\sqrt{v_n^2 + 4\,\frac{g}{l}\sin\alpha\,\sin\gamma}
+$$
+
+This is only true while the wheel is fast enough to get over each spoke.
+
+</details>
+
+</Section>
+
+<Section step={9}>
+
+## 9. Move the free foot
 
 The free foot has the time of one single support to reach its next place. It must clear the ground, and land softly.
 
@@ -134,9 +330,9 @@ $H$ is the lift. Both have no speed at $u = 0$ and $u = 1$.
 
 </Section>
 
-<Section step={7}>
+<Section step={10}>
 
-## 7. Put it together
+## 10. Put it together
 
 Now all parts run together. Look from above:
 

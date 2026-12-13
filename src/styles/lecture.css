@@ -100,6 +100,7 @@ footer p{max-width:70ch}
 .choice button[aria-pressed=true]{position:relative;z-index:1;border-color:var(--g);color:var(--g)}
 .choice button:first-child{border-radius:10px 0 0 10px}
 .choice button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
+.choice button:not(:first-child,:last-child){border-radius:0;margin-left:-1px}
 /* formulas: aligned with the text, not centred */
 .katex{font-size:1.12em;white-space:nowrap}.katex-html{white-space:nowrap}
 .katex-display{margin:.8em 0 0;padding:2px 0;text-align:left;overflow-x:auto;overflow-y:hidden;color:var(--ink)}

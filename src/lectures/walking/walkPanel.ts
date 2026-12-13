@@ -1,4 +1,4 @@
-/** Sections 1 and 7: the planned walk in 3D, and the same walk from above. */
+/** Sections 1 and 10: the planned walk in 3D, and the same walk from above. */
 import * as THREE from 'three';
 import { $, input } from '../../lib/dom';
 import { createDuckScene } from './duckScene';

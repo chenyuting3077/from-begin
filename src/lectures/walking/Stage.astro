@@ -28,7 +28,16 @@ import './walking.css';
   <h3>From the side. The foot stays where it is.</h3>
   <canvas class="fill" id="fallFig" role="img" aria-label="A body above a foot. An arrow shows its acceleration away from the foot"></canvas>
   <Slider id="ahead" label="Body ahead of the push" min={-6} max={6} value={3} />
+  <Slider id="tall" label="Height" min={10} max={40} value={20} />
   <div class="now"><p id="fallNow" aria-live="polite"></p><button id="letGo">Let go</button></div>
+</div>
+<div class="panel" id="speedPanel" hidden>
+  <h3>From the side, at a quarter of the real speed</h3>
+  <canvas class="fill" id="speedSide" role="img" aria-label="A body that moves toward a foot, and stops above it or falls"></canvas>
+  <h3>How far the body is ahead of the foot<br /><span class="legend" style="--c:#fff"><i></i>body</span><span class="legend" style="--c:#e0662f"><i></i>part that grows</span><span class="legend" style="--c:#a3a3a3"><i></i>part that fades</span></h3>
+  <canvas id="partsFig" role="img" aria-label="The distance from the foot against time, and the two parts that add up to it"></canvas>
+  <Slider id="begin" label="Start speed" min={0} max={40} value={12} />
+  <div class="now"><p id="speedNow" aria-live="polite"></p></div>
 </div>
 <div class="panel" id="pushPanel" hidden>
   <h3>From the side. The ground pushes along the line through the body.</h3>
@@ -37,6 +46,13 @@ import './walking.css';
   <Slider id="where" label="Body ahead of the foot" min={-8} max={8} value={2} />
   <div class="now"><p id="pushNow" aria-live="polite"></p></div>
 </div>
+<div class="panel" id="areaPanel" hidden>
+  <h3>From above. Green: the foot is on the ground.</h3>
+  <canvas class="fill" id="areaFig" role="img" aria-label="Both feet from above, the area around them, and the distance from the push to the nearest edge"></canvas>
+  <Slider id="along" label="Push, back to front" min={-6} max={6} step={0.5} value={0} />
+  <Slider id="across" label="Push, right to left" min={-12} max={12} step={0.5} value={2} />
+  <div class="now"><p id="areaNow" aria-live="polite"></p><div class="choice"><button id="onLeft">Left foot</button><button id="onBoth">Both feet</button><button id="onRight">Right foot</button></div></div>
+</div>
 <div class="panel" id="aheadPanel" hidden>
   <h3>From the side, at a quarter of the real speed</h3>
   <canvas class="fill" id="aheadSide" role="img" aria-label="The body over six steps"></canvas>
@@ -44,6 +60,14 @@ import './walking.css';
   <canvas id="aheadFig" role="img" aria-label="Position of the body and of the feet against time"></canvas>
   <Slider id="speed" label="Start speed" min={-2} max={2} step={0.5} value={0} />
   <div class="now"><p id="aheadNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="wheelPanel" hidden>
+  <h3>A wheel without its rim rolls down a slope, at half the real speed</h3>
+  <canvas class="fill" id="wheelFig" role="img" aria-label="Eight spokes that roll down a slope. The spoke on the ground is green"></canvas>
+  <h3>How fast it turns after each step</h3>
+  <canvas id="stepFig" role="img" aria-label="The speed after each step, which comes closer and closer to one value"></canvas>
+  <Slider id="spin" label="Start speed" min={0.8} max={3} step={0.1} value={2.6} />
+  <div class="now"><p id="wheelNow" aria-live="polite"></p></div>
 </div>
 <div class="panel" id="swingPanel" hidden>
   <h3>The free foot from the side. The outlines are equal times apart.</h3>
