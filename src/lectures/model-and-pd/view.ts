@@ -1,8 +1,8 @@
-import { buildCentreOfMass, buildRobot, createScene, placeBodies, type Pose } from '../../lib/robotScene';
+import { buildCentreOfMass, buildRobot, createScene, GREEN, placeBodies, type Pose } from '../../lib/robotScene';
 
 export function createView(box: HTMLElement, target: Pose) {
   const view = createScene(box, [0.75, 1.75, 0.85], [0, -0.076, 0.62]);
-  const robot = buildRobot(view.scene), ghost = buildRobot(view.scene, true), com = buildCentreOfMass(view.scene);
+  const robot = buildRobot(view.scene, false, GREEN), ghost = buildRobot(view.scene, true), com = buildCentreOfMass(view.scene);
   placeBodies(ghost, target);
   view.tag('Thigh joint', robot[6]);
   view.tag('Calf joint', robot[7]);

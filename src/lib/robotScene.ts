@@ -6,13 +6,13 @@ export type Vec3 = [number, number, number];
 /** World position and orientation of every MuJoCo body, as flat arrays. */
 export interface Pose { pos: ArrayLike<number>; quat: ArrayLike<number> }
 export const GREEN = 0x76b900, ORANGE = 0xe8a33d;
-const RIGHT = 0xb9c4d0, BODIES = 9;
+const JOINT = 0xb9c4d0, BODIES = 9;
 
 const block = (x: number, y: number, z: number) => new RoundedBoxGeometry(x, y, z, 3, Math.min(x, y, z) * 0.25);
 const disc = (r: number, h: number) => new THREE.CylinderGeometry(r, r, h, 40);
 
 /** pineapple_v0 as one group per MuJoCo body: solid parts, or a transparent green ghost that marks a target pose. */
-export function buildRobot(scene: THREE.Scene, ghost = false) {
+export function buildRobot(scene: THREE.Scene, ghost = false, leftJoint = JOINT) {
   const material = (color: number) => ghost
     ? new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
     : new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15 });
@@ -23,7 +23,7 @@ export function buildRobot(scene: THREE.Scene, ghost = false) {
     mesh.castShadow = !ghost;
     bodies[body].add(mesh);
   };
-  for (const [thigh, y, color] of [[3, -1, RIGHT], [6, 1, GREEN]]) {
+  for (const [thigh, y, color] of [[3, -1, JOINT], [6, 1, leftJoint]]) {
     const calf = thigh + 1, wheel = thigh + 2;
     add(thigh, block(0.06, 0.03, 0.2), 0x8b929a, [0, y * 0.0175, -0.09]);
     add(calf, block(0.042, 0.022, 0.19), 0x6d747c, [0, y * 0.0118, -0.09]);
