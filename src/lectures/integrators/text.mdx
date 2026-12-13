@@ -139,6 +139,23 @@ $$
 
 Weighted average of four stages. Fourth order.
 
+<details>
+<summary>The course writes RK4 in another way</summary>
+
+Here, each $k$ is a derivative. In the course, each $k$ is already a step, with $\Delta t$ inside:
+
+$$
+k_1 = \Delta t\,f(x_k),\quad k_2 = \Delta t\,f\!\left(x_k + \tfrac{1}{2}k_1\right),\;\ldots
+$$
+
+$$
+x_{k+1} = x_k + \frac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)
+$$
+
+Both give the same result. Do not mix them: then $\Delta t$ is missing, or counted twice.
+
+</details>
+
 </Section>
 
 <Section step={3}>
