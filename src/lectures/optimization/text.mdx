@@ -109,7 +109,18 @@ $$
 \begin{bmatrix} H + \rho I & A^T \\ A & -\rho I \end{bmatrix}
 $$
 
-It also bends every step a little, so keep $\rho$ small.
+It also bends every step a little, so keep $\rho$ small. The robot of section 7 uses $10^{-6}$. With $10^{-3}$, the solver fails at more than half of the heights.
+
+<details>
+<summary>What kind of matrix is this?</summary>
+
+Without $\rho$, the matrix has both positive and negative eigenvalues. It is **indefinite**.
+
+So the solution is not the bottom of a valley of $\mathcal{L}$. It is a **saddle**, like a mountain pass: the ground goes up in some directions and down in others.
+
+The top left block gets $+\rho$, and the bottom right block gets $-\rho$. Think about the saddle: why are the signs not the same?
+
+</details>
 
 </Section>
 
@@ -209,6 +220,24 @@ The 24 unknowns are the pose $q$ (12), the torques $\tau$ (6) and the ground for
 
 The cost decides the rest: stay close to the reference pose, with small torques and forces.
 
+<details>
+<summary>The cost in numbers</summary>
+
+$$
+f = \tfrac{1}{2}\sum_i w_i\,(y_i - y_{i,\text{ref}})^2
+$$
+
+| Part of $y$ | Weight $w$ | Reference |
+| --- | --- | --- |
+| Base position | 100 | reference pose, at the commanded height |
+| Base tilt and yaw | 1000 | 0 |
+| Joint angles | 10 | reference pose |
+| Torques and ground forces | 0.001 | 0 |
+
+A large weight means: change this last. So the base stays level, and the legs bend to reach the height. The weight of the forces is tiny, because the ground must carry the robot anyway.
+
+</details>
+
 ### Try it
 
 Drag **Height** and watch three things:
@@ -219,7 +248,20 @@ Drag **Height** and watch three things:
 
 ### What the solver does not know
 
-Our constraints are all equations. Real limits are **inequalities**: a wheel can push on the ground but not pull, tyres slip, motors and joints have a range. Check them after solving.
+Our constraints are all equations. Real limits are **inequalities**. Check them after solving:
+
+| Limit | Check |
+| --- | --- |
+| The ground pushes, it never pulls | $f_z > 0$ |
+| The tyres do not slip | $\sqrt{f_x^2 + f_y^2} \le \mu f_z$ |
+| The motors are strong enough | $\lvert\tau\rvert \le \tau_\text{max}$ |
+| The joints stay in their range | $q_\text{min} \le q \le q_\text{max}$ |
+
+$f_x$, $f_y$ and $f_z$ are the parts of the ground force on one wheel: two along the ground, and one up. $\mu$ is the friction, 0.8 for these tyres.
+
+The second check is the **friction cone**. Draw all the forces that do not slip, and they fill a cone that stands on the contact point.
+
+In this figure, all checks pass with room to spare: the ground hardly pushes sideways, and the calf motors need less than 3 of their 23.7 Nm.
 
 To put them in the problem, use a solver made for inequalities, such as the interior-point solver **IPOPT**.
 
