@@ -97,6 +97,7 @@ export function createScene(box: HTMLElement, from: Vec3, to: Vec3) {
       e.textContent = text;
       box.append(e);
       tags.push({ e, object });
+      return e;
     },
     showTags(on: boolean) { tags.forEach(({ e }) => { e.hidden = !on; }); },
     /** Draws a frame, and moves the camera a little towards looking at `goal`. */

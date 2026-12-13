@@ -7,7 +7,7 @@ import type { walk } from './gait';
 import { COM, FOOT, HIP, LEG_X, LIMB, ROLL_Y, legPose } from './legs';
 
 type Moment = ReturnType<typeof walk>;
-const SIDES = ['left', 'right'], GREEN = new THREE.Color(0x76b900), YELLOW = '#f9b500';
+const SIDES = ['left', 'right'], GREEN = new THREE.Color(0x76b900), YELLOW = '#f9b500', OUTSIDE = -0.12;
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
 const turn = (axis: THREE.Vector3, angle: number, x: number, y: number, z: number) =>
@@ -31,8 +31,12 @@ export async function loadDuck(scene: THREE.Scene) {
     if (link.endsWith('ankle') && `#${color}` === YELLOW) soles[SIDES.indexOf(link.split('_')[0])].push(material);
   }
   scene.add(base);
+  const joints = [0, 1, 2].map(() => new THREE.Object3D()), [head, centre, foot] = [0, 1, 2].map(() => new THREE.Object3D()), top = new THREE.Box3().setFromObject(links.body).max;
 
   return {
+    /** The hip, knee and ankle of the right leg, for labels. */
+    joints,
+    head, centre, foot,
     place(moment: Moment) {
       base.position.set(moment.body.x - COM.x, moment.body.y, HIP);
       moment.feet.forEach((foot, i) => {
@@ -45,6 +49,10 @@ export async function loadDuck(scene: THREE.Scene) {
         M('ankle').makeTranslation(x - FOOT.x, y - FOOT.y[i], z - FOOT.z);
         soles[i].forEach(m => { if (foot.down) m.color.copy(GREEN); else m.color.set(YELLOW); });
       });
+      head.position.set(top.x - 0.02, 0, top.z - 0.12).add(base.position);
+      centre.position.set(COM.x, 0, COM.z).add(base.position);
+      foot.position.set(moment.feet[1].x, moment.feet[1].y, moment.feet[1].z);
+      joints.forEach((joint, n) => joint.position.set(LEG_X, OUTSIDE, -n * LIMB).applyMatrix4(links[n === 2 ? 'right_knee' : 'right_hip_pitch'].matrix).add(base.position));
     },
   };
 }

@@ -1,0 +1,12 @@
+/* figures of the reference motion lecture */
+#anglesFig{display:block;width:100%;height:230px}
+#triesFig{display:block;width:100%;height:136px}
+#speedFig{display:block;width:100%;height:200px}
+#whole .slider,#saved .slider{border:0;margin:0;padding:0;font-size:15px}
+#whole .now,#saved .now{min-height:30px}
+#saved table{margin:4px 0 6px}
+#saved th,#saved td{padding:4px 8px;font-size:14px}
+#saved tbody th{font-weight:400;color:var(--mute)}
+#saved tbody td:first-of-type{font-weight:400}
+#saved .now .slider{flex:1}
+.tag.over{border-color:#e0662f;color:#e0662f}

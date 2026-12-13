@@ -1,0 +1,13 @@
+---
+import { link } from '../../lib/link';
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/reference-motion/Stage.astro';
+import Text from '../../lectures/reference-motion/text.mdx';
+---
+<Lecture title="Reference motion: from the plan to the joints" lead="The plan says where the feet go, but the motors need angles. Find them for every moment of the walk.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture6">lecture 6</a> of the <a href="https://github.com/morrisx28/mujoco_course">NTUT MuJoCo course</a> by <a href="https://github.com/morrisx28">morrisx28</a>, which provides the two-joint leg, the damped step and the format of the recording. The course solves the whole robot with <a href="https://github.com/Rhoban/placo">Placo</a>; this page bends each leg with its own formula. The robot is the <a href="https://github.com/apirrone/Open_Duck_Mini">Open Duck Mini</a> by Antoine Pirrone and contributors (<a href={link('/open-duck-mini/LICENSE')}>Apache-2.0</a>), <a href={link('/open-duck-mini/README.md')}>simplified</a> for this page. The text, figures and code are our own. This page is not affiliated with these projects.
+  </Fragment>
+</Lecture>

@@ -1,0 +1,324 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1}>
+
+## 1. The goal
+
+Lecture 5 planned the walk: where the body is, and where the feet are, at every moment.
+
+But no motor of the robot moves a foot. A motor turns one joint. So the plan must become angles, like those in the figure:
+
+1. See the foot from the body.
+2. Find the angles that put the foot there.
+3. Do this for every moment, and save it.
+
+</Section>
+
+<Section step={2}>
+
+## 2. See the foot from the body
+
+The plan says where things are in the room. But the joints only move the foot relative to the body. So first subtract the place of the body:
+
+$$
+p^{B}_{\text{foot}} = p^{W}_{\text{foot}} - p^{W}_{\text{body}}
+$$
+
+- $W$: measured in the room, the **world frame**
+- $B$: measured from the body, the **body frame**
+
+Compare the two views. In the room, the foot on the ground stands still, and the body moves. Seen from the body, the same foot slides backward.
+
+<details>
+<summary>When the body turns</summary>
+
+"Ahead" then also changes its direction. The matrix $R$ holds the directions of the body, and $R^T$ undoes the turn:
+
+$$
+p^{B}_{\text{foot}} = R^T\,(p^{W}_{\text{foot}} - p^{W}_{\text{body}})
+$$
+
+</details>
+
+</Section>
+
+<Section step={3}>
+
+## 3. From the angles to the foot
+
+Look at one leg from the side. Drag **Hip** and **Knee**: the foot moves.
+
+How far ahead of the hip is the foot? Go from the hip to the knee (blue arrow), then from the knee to the foot (orange arrow):
+
+$$
+x = \textcolor{#4a8fe7}{l_1 \sin q_1} + \textcolor{#e0662f}{l_2 \sin(q_1 + q_2)}
+$$
+
+- $x$: how far the foot is ahead of the hip
+- $l_1$, $l_2$: the lengths of the thigh and the shank
+- $q_1$: how far the thigh leans from straight down
+- $q_2$: how far the knee bends the shank away from the line of the thigh
+
+The sine turns a length and its lean into an arrow. A part that hangs straight down gives no arrow.
+
+Why $q_1 + q_2$? Set **Knee** to 0. The leg is one straight line, so the shank leans by $q_1$ too. Now bend the knee: the shank leans $q_2$ more.
+
+Going from the angles to the foot is called **forward kinematics**.
+
+<details>
+<summary>How far up</summary>
+
+The same two angles, with the cosine. The minus is there because the leg hangs down:
+
+$$
+z = -l_1 \cos q_1 - l_2 \cos(q_1 + q_2)
+$$
+
+</details>
+
+<details>
+<summary>The angles in the course</summary>
+
+The course measures the same angles from a line to the right, not from straight down. So its sines and cosines change places:
+
+$$
+p = \begin{bmatrix} l_1 \cos q_1 + l_2 \cos(q_1 + q_2) \\ l_1 \sin q_1 + l_2 \sin(q_1 + q_2) \end{bmatrix}
+$$
+
+The first line is how far right, the second how far up. Do not mix the two versions.
+
+</details>
+
+</Section>
+
+<Section step={4}>
+
+## 4. From the foot to the angles
+
+We need the opposite: we know where the foot must be, and look for the angles. This is **inverse kinematics**. Move the foot and watch the angles:
+
+- **Two answers**: usually the knee can be behind or in front.
+- **No answer**: the foot is too far away.
+
+This robot walks with its knees behind. Its hip turns 70° backward, but only 30° forward.
+
+</Section>
+
+<Section step={5}>
+
+## 5. Find the angles in small steps
+
+A short formula solves this for two joints. But the whole robot has ten leg joints, and must also keep its body level. So the computer searches, step by step:
+
+1. Look at the error $e$, from the foot to the target.
+2. Look where each joint would move the foot: the green arrows.
+3. Turn both joints a little, so that the foot moves along $e$.
+
+Press **Take a step** until the foot arrives. Each step solves
+
+$$
+J\,\Delta q = e
+$$
+
+- $\Delta q$: how far each joint turns in this step
+- $J$: the **Jacobian**. Each column is one green arrow.
+
+The arrows change when the leg moves. That is why the steps are small: at most 0.25 rad, about 14°.
+
+Now start with the knee **in front**. The search finds the other answer, because it only moves on from where it starts.
+
+<details>
+<summary>Where J comes from</summary>
+
+$$
+J = \frac{\partial p}{\partial q}
+$$
+
+- First column: how the foot moves when only $q_1$ changes
+- Second column: how it moves when only $q_2$ changes
+
+So take the formulas of section 3, and differentiate them by each angle.
+
+</details>
+
+</Section>
+
+<Section step={6}>
+
+## 6. When a step does not help
+
+Sometimes the plan asks for a place that the leg cannot reach, not even when it is straight. The search does not know this, and keeps trying.
+
+Press **Take a step** twice. The second time, the full step turns the knee too far, and the foot ends up further away. Two rules help:
+
+1. **Halve the step** until it brings the foot closer.
+2. **Give up** after a fixed number of steps, and say so. The figure stops after 3 steps, the course after 200.
+
+Never just return the last angles as if they were the answer: the foot is not where the plan needs it.
+
+This figure allows steps far above 0.25 rad, so that you can see the difference.
+
+</Section>
+
+<Section step={7}>
+
+## 7. Almost straight legs
+
+With an almost straight leg, both green arrows point nearly the same way: sideways. Turning a joint hardly lifts the foot. So to lift it by 1 cm, the computer asks the joints for a huge turn.
+
+**Damping** makes large turns expensive. The step now looks for the smallest sum:
+
+$$
+\min_{\Delta q}\ \|J\Delta q - e\|^2 + \lambda^2\,\|\Delta q\|^2
+$$
+
+- First part: reach the target.
+- Second part: turn only a little. $\lambda$ says how much this counts.
+
+This figure has no limit of 0.25 rad, so that you can see the whole turn.
+
+### Try it
+
+Raise **Damping**. The turn gets smaller. What happens to the foot?
+
+<details>
+<summary>How to compute the step</summary>
+
+The smallest sum has one solution:
+
+$$
+\Delta q = (J^T J + \lambda^2 I)^{-1} J^T e
+$$
+
+$I$ is the identity matrix. This $\lambda$ is not the multiplier of lecture 3. It only shares the letter.
+
+</details>
+
+</Section>
+
+<Section step={8}>
+
+## 8. The whole robot at once
+
+So far, one leg had one goal. The whole robot has several goals at the same time:
+
+- **Feet**: at their planned places, with flat soles
+- **Centre of mass**: on its planned path
+- **Body**: at its planned lean
+- **Head and antennas**: in a chosen posture
+
+They share the same joints, so one goal can disturb another. The solver adds up all the errors, and looks for the smallest sum:
+
+$$
+\min_{\Delta q}\ \sum_i w_i\,\|J_i\,\Delta q - e_i\|^2
+$$
+
+- $e_i$, $J_i$: the error and the Jacobian of goal $i$
+- $w_i$: the **weight** of goal $i$, how much it counts
+
+A weight is not a promise: each goal may be missed a little. A **limit** is different. The solver never crosses it.
+
+<details>
+<summary>The solver of the course</summary>
+
+The course uses the library **Placo**. It does four things in turn:
+
+1. Place the next footsteps.
+2. Plan the paths of the centre of mass, the body and the feet.
+3. Turn these paths into errors.
+4. Find the joint step, and repeat.
+
+It limits how fast the joints turn, but not their angles. The figures on this page use a shortcut: each leg has its own formula, and the body stays upright.
+
+</details>
+
+</Section>
+
+<Section step={9}>
+
+## 9. The whole walk
+
+Do this for every moment, and each joint gets a curve.
+
+Now check the curves. Every joint has a **limit**: the knee of this robot bends to 90° and no further, as your elbow does not bend backward. But the search does not know this. To lift the foot this high, it asks for more than 90°.
+
+The robot in the figure does it anyway, and does not fall. It only shows the plan, without motors or gravity. On the real robot, the knee gets stuck at 90°, and the foot stays lower than planned. Only a simulation with forces can tell if the robot then falls.
+
+Lower **Lift** until the walk is possible.
+
+Check two more things before you use a motion:
+
+- **The plan**: how far are the feet and the body from their planned places?
+- **The push**: does the ZMP stay inside the feet on the ground, as in lecture 5?
+
+</Section>
+
+<Section step={10}>
+
+## 10. Turning
+
+Now each step also turns the body a little. How fast the body turns is its **angular velocity**:
+
+$$
+\omega = \frac{\Delta\theta}{\Delta t}
+$$
+
+- $\Delta\theta$: how far the body turned between two frames
+- $\Delta t$: the time between them
+
+The speed of the body can be seen from the room or from the body, like the foot in section 2. But a speed is not a place, so there is nothing to subtract. Only the directions change:
+
+$$
+v^B = R^T\,v^W
+$$
+
+### Try it
+
+Raise **Turn per step**. The body walks ahead at the same speed. Why does its speed along room $x$ change?
+
+<details>
+<summary>Turning in 3D</summary>
+
+The body can also lean. So its orientation is saved as a **quaternion**: four numbers for one axis and one angle. All four with the opposite sign mean the same orientation.
+
+The turn between two frames is $R_i R_{i-1}^T$. $\operatorname{Log}$ writes it as an axis times an angle:
+
+$$
+\omega_i \approx \frac{\operatorname{Log}(R_i R_{i-1}^T)}{\Delta t}
+$$
+
+</details>
+
+</Section>
+
+<Section step={11}>
+
+## 11. Save the motion
+
+Take a walk that is possible, with a lift of 1 cm, and save it 50 times per second. Each **frame** holds where everything is, and how fast it moves.
+
+The speed of a joint is the change between the frames around it:
+
+$$
+\dot{q} \approx \frac{q_{\text{next}} - q_{\text{previous}}}{2\,\Delta t}
+$$
+
+<details>
+<summary>What is in a frame</summary>
+
+- The body in the room: its place, its orientation, its speed and its angular velocity
+- Every joint: its angle and its speed
+- Each foot seen from the body: its place and its speed
+- Which feet are on the ground
+
+With the 16 joints of this robot, that is 59 numbers. The first and the last frame have only one neighbour. There, the speed comes from the three nearest frames.
+
+The course saves this as a JSON file, with the names of the joints and where each value starts. Then another program can read it. The recording plays once and stops: after a turn, its end does not meet its start.
+
+</details>
+
+This recording is the **reference motion**: how the walk should look. It is not a controller. In this figure nothing can fall, because there are no forces.
+
+To follow it, a robot needs a controller. Lecture 7 builds one that looks ahead.
+
+</Section>

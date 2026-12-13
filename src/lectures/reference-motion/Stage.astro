@@ -1,0 +1,76 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+import './motion.css';
+const JOINTS = [['roll', 'hip, sideways'], ['hip', 'hip'], ['knee', 'knee'], ['ankle', 'ankle']];
+---
+<div class="stack" id="robotPanel">
+  <div class="view scene" id="view"><h3 id="viewTitle"></h3><p id="msg">Loading the robot…</p></div>
+  <div class="chart" id="whole" hidden>
+    <figcaption>The angles of the right leg, over two steps</figcaption>
+    <canvas id="anglesFig" role="img" aria-label="Angles of the hip, the knee and the ankle against time, with the limit of the knee"></canvas>
+    <Slider id="lift" label="Lift" min={1} max={6} step={0.5} value={4} />
+    <div class="now"><p id="wholeNow" aria-live="polite"></p></div>
+  </div>
+  <div class="chart" id="saved" hidden>
+    <div class="now"><Slider id="frame" label="Frame" min={0} max={40} value={0} /><button id="play">Play</button></div>
+    <table>
+      <thead><tr><th></th><th class="num">left</th><th class="num">speed</th><th class="num">right</th><th class="num">speed</th></tr></thead>
+      <tbody>
+        {JOINTS.map(([id, name]) => <tr><th>{name}</th>{[0, 1].map(i => <><td class="num" id={`${id}${i}`}></td><td class="num" id={`${id}Speed${i}`}></td></>)}</tr>)}
+        <tr><th>foot on the ground</th><td class="num" id="down0"></td><td></td><td class="num" id="down1"></td><td></td></tr>
+        <tr><th>body: forward, left, up</th><td class="num" colspan="4" id="savedBody"></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="panel" id="framePanel" hidden>
+  <h3>Seen from the room</h3>
+  <canvas class="fill" id="roomFig" role="img" aria-label="The robot walks through the room. The foot on the ground does not move"></canvas>
+  <h3>Seen from the body</h3>
+  <canvas class="fill" id="bodyFig" role="img" aria-label="The body stays in the middle. The foot goes around a closed loop below it"></canvas>
+</div>
+<div class="panel" id="forwardPanel" hidden>
+  <h3>The right leg from the side</h3>
+  <canvas class="fill" id="forwardFig" role="img" aria-label="A leg with two joints. Two arrows below it show how far the thigh and the shank reach ahead"></canvas>
+  <Slider id="hip" label="Hip" min={-70} max={30} value={25} />
+  <Slider id="knee" label="Knee" min={-90} max={90} value={35} />
+  <div class="now"><p id="forwardNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="inversePanel" hidden>
+  <h3>The right leg from the side. Dark: the other answer.</h3>
+  <canvas class="fill" id="inverseFig" role="img" aria-label="Two ways to bend the leg that put the foot at the same place"></canvas>
+  <Slider id="ahead" label="Foot ahead of the hip" min={-8} max={8} step={0.5} value={1} />
+  <Slider id="below" label="Foot below the hip" min={9} max={18} step={0.5} value={12} />
+  <div class="now"><p id="inverseNow" aria-live="polite"></p><div class="choice"><button id="behind">Knee behind</button><button id="front">In front</button></div></div>
+</div>
+<div class="panel" id="stepsPanel" hidden>
+  <h3>Green: where the foot goes when one joint turns</h3>
+  <canvas class="fill" id="stepsFig" role="img" aria-label="A leg that moves its foot to a target in small steps"></canvas>
+  <div class="now"><button id="take">Take a step</button><p id="stepsNow" aria-live="polite"></p><div class="choice"><button id="startBehind">Knee behind</button><button id="startFront">In front</button></div></div>
+</div>
+<div class="panel" id="stuckPanel" hidden>
+  <h3>The leg is too short to reach the target</h3>
+  <canvas class="fill" id="stuckFig" role="img" aria-label="A leg that cannot reach its target, and the step it is trying"></canvas>
+  <h3>From the foot to the target, after each try</h3>
+  <canvas id="triesFig" role="img" aria-label="Bars with the distance after each try, next to the distance before the step"></canvas>
+  <div class="now"><button id="try">Take a step</button><p id="stuckNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="dampPanel" hidden>
+  <h3>One step of a leg that is almost straight</h3>
+  <canvas class="fill" id="dampFig" role="img" aria-label="An almost straight leg, and the same leg after one step toward a target 1 cm higher"></canvas>
+  <Slider id="bend" label="Knee at the start" min={2} max={60} value={8} />
+  <Slider id="damp" label="Damping λ" min={0} max={40} value={0} />
+  <div class="now"><p id="dampNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="turnPanel" hidden>
+  <h3>From above. White: speed of the body. Blue and orange: its parts.</h3>
+  <canvas class="fill" id="turnFig" role="img" aria-label="The body walks along a curve. Its speed is split along the two axes of the room"></canvas>
+  <h3>Speed against time, without the small sway of each step</h3>
+  <canvas id="speedFig" role="img" aria-label="Speed of the body along room x, along room y, and ahead of the body"></canvas>
+  <Slider id="turn" label="Turn per step" min={0} max={6} step={0.5} value={3} />
+  <div class="now"><p id="turnNow" aria-live="polite"></p></div>
+</div>
+<script>
+  import './stage';
+</script>
