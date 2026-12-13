@@ -1,0 +1,279 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1}>
+
+## 1. The goal
+
+The robot stands on a small table. Press **Push**. The controller is LQR from lecture 4.
+
+It does not fall over. But to stay upright, it rolls forward, and off the table.
+
+LQR turns the state into a torque, $u = -Kx$. Nothing in that rule says where the table ends.
+
+Now press **MPC**, and push again. This controller knows about the table, and stops in time. The orange lines are the limit that it plans with.
+
+MPC is **model predictive control**. It repeats three steps, 50 times a second:
+
+1. Use the model to **predict** where the robot will go.
+2. Find the **best plan** that stays inside the limits.
+3. Do only the **first step** of that plan.
+
+</Section>
+
+<Section step={2}>
+
+## 2. A plan is a list of torques
+
+We go back to the cart-pole of lecture 4: the wheels are the cart, the body is the pole. Its model gives the state one step later:
+
+$$
+x_{i+1} = A_d\, x_i + B_d\, u_i
+$$
+
+- $x_i$: the state after $i$ steps, that is position, tilt, and their speeds
+- $u_i$: the wheel torque during step $i$
+
+One step is 0.02 s. Use the model again and again, and it tells the future. So if you choose the torques, you know where the robot ends up, before it moves. The course calls this list of torques an **input sequence**.
+
+### Try it
+
+The robot leans 8° forward, and the table ends 8 cm from the middle. Choose two torques. At the end, the robot must be on the table, and closer to upright.
+
+It is hard to find a pair that works. Then press **Best plan**: the computer chooses all 20 torques. The next section says how.
+
+<details>
+<summary>How the course writes a prediction</summary>
+
+The course writes $x_{k+i|k}$: the state at step $k+i$, predicted at step $k$. Here we just write $x_i$, and count from now.
+
+</details>
+
+</Section>
+
+<Section step={3}>
+
+## 3. The best plan inside the limits
+
+Many plans stay inside the limits: on the table, and within what the motors can do. The **best plan** is the one of them with the lowest cost. The usual name is the **optimal** input sequence.
+
+The cost is the one of LQR, with the same prices $Q$ and $R$, but only for the next $N$ steps:
+
+$$
+J = \sum_{i=0}^{N-1} \left( x_i^T Q\, x_i + u_i^T R\, u_i \right) + x_N^T P_f\, x_N
+$$
+
+The last term is the price of the state where the plan ends. Section 7 is about it.
+
+New are the limits, or **bounds**:
+
+$$
+-u_\text{max} \le u_i \le u_\text{max}, \qquad -x_\text{max} \le x_i \le x_\text{max}
+$$
+
+$u_\text{max}$ is the most that the motors give. $x_\text{max}$ has one limit for each state. Here, only the position has one: the edge of the table.
+
+### Why not just clip the torque?
+
+The figure has a plan of only two torques, so every plan is a point. The white point has the lowest cost, but the motors cannot do it. They only reach the green square.
+
+With a limit of 1 Nm, only the first torque is too large:
+
+- **Clipping** lowers the first torque to 1 Nm, and leaves the second one as it was. The point moves straight to the left.
+- **Best plan** also chooses the second torque again. The first push is now too weak, so the second one has to be stronger. The point moves up.
+
+The rings show the cost: the green ring is inside the orange one, so the best plan costs less. Drag **Torque limit** to move the square.
+
+A quadratic cost with limits like these is a **quadratic program** (QP). Inside the limits, it has only one lowest point, and a computer finds it in milliseconds. That point is the best plan.
+
+From here on, "the plan" always means the best plan.
+
+<details>
+<summary>Is clipping really that bad?</summary>
+
+Often not. The course compares MPC with **clipped LQR**. LQR measures again at every step, so it corrects itself. With only a torque limit of 0.5 Nm, starting from 4° to 8°, the robot moved almost the same with both methods in our test.
+
+A limit on the **position** is different. No torque is too large there, so there is nothing to clip. The controller has to brake before it reaches the edge, and for that it must look ahead.
+
+</details>
+
+</Section>
+
+<Section step={4}>
+
+## 4. Write it for a solver
+
+The program that finds the best plan is a QP **solver**. It knows nothing about robots. It only solves this:
+
+$$
+\begin{aligned}
+\min_z \quad & \tfrac{1}{2} z^T H z + f^T z \\
+\text{subject to} \quad & l \le G z \le u
+\end{aligned}
+$$
+
+So we translate. All unknowns go into one column $z$, first the states, then the torques:
+
+$$
+z = \begin{bmatrix} x_0 \\ \vdots \\ x_N \\ u_0 \\ \vdots \\ u_{N-1} \end{bmatrix}
+$$
+
+- $H$ and $f$ hold the cost.
+- $G$ has one row for each condition. $l$ and $u$ are the lowest and the highest value that the row may have.
+
+This $u$ is not a torque. Solvers just use the same letter.
+
+The solver gives back one $z$. The torques in it are the best plan.
+
+### The rows of G
+
+Press the three buttons:
+
+- **Start**: $x_0$ is the state that the robot measures now.
+- **Motion**: each step must follow the model, $x_{i+1} - A_d x_i - B_d u_i = 0$.
+- **Limits**: each unknown stays between its two limits.
+
+The first two are equations. For those, $l$ and $u$ are the same number.
+
+Drag **Steps N**. Most blocks are empty, because each step only touches the next one. Solvers use this to be fast.
+
+<details>
+<summary>The cost matrix</summary>
+
+Each state and each torque has its own price, so $H$ only has blocks on its diagonal:
+
+$$
+H = 2 \begin{bmatrix} Q & & & & & \\ & \ddots & & & & \\ & & P_f & & & \\ & & & R & & \\ & & & & \ddots & \\ & & & & & R \end{bmatrix}
+$$
+
+The 2 cancels the $\tfrac{1}{2}$ of the solver. $f$ is zero, because the goal is the state zero. With another goal $r$, the price $(x - r)^T Q\, (x - r)$ adds $-2Qr$ to $f$.
+
+</details>
+
+<details>
+<summary>How many numbers</summary>
+
+A state has 4 numbers, and a torque 1. $N$ torques lead to $N + 1$ states, because the state now also counts. So $z$ has $4(N+1) + N$ numbers. For $N = 25$, that is 129.
+
+</details>
+
+<details>
+<summary>Which solver</summary>
+
+The course uses **OSQP**. This page has its own small solver that runs in the browser. On 27 test problems, both found the same torques.
+
+</details>
+
+</Section>
+
+<Section step={5}>
+
+## 5. Do one step, then plan again
+
+The solver gives us the best plan for a whole second. Why not just follow it?
+
+Press **Follow the first plan**. At first, the robot does what the plan says. Then it drifts away, and falls.
+
+The model is not exactly the robot: it is linear, and the robot is not. The first error is tiny. But this robot is unstable, so every error grows, and a fixed list of torques does not react.
+
+Now press **Plan again every step**. The controller does the first torque only, then measures, and asks the solver for the best plan from there. The blue window moves along with the robot.
+
+This is called a **receding horizon**: the end of the plan moves away as fast as you come closer.
+
+### Try it
+
+LQR is feedback: it uses a measurement to choose the next torque. Where does MPC use the measurement? Look at the rows of $G$ in section 4.
+
+</Section>
+
+<Section step={6}>
+
+## 6. How far to look ahead
+
+The number of steps in a plan, $N$, is the **horizon**. The time that they cover is the **window**. Drag **Look ahead**:
+
+- **Up to 0.40 s**, it sees the edge too late. It is already too fast to stop, so no plan is left that stays on the table. The motors stop, and it falls.
+- **From 0.42 s**, it brakes early enough.
+
+It is like driving at night. You must see at least as far as you need to stop.
+
+But do not make the window longer than you need: every step adds 5 unknowns, and the plan must be ready before the next torque is due.
+
+</Section>
+
+<Section step={7}>
+
+## 7. What comes after the window
+
+Here there is no table and no limit. Still, with **Only the window**, the robot drives away, or even falls.
+
+The plan only pays for what happens inside the window. Coming back takes longer than 0.5 s, so the plan sees the price of coming back, but not the reward.
+
+The last term of the cost, $x_N^T P_f\, x_N$, repairs this. It is the **terminal cost**: the price of everything **after** the window. Lecture 4 already has that number: the cost-to-go $P$ of LQR.
+
+Press **Add the cost-to-go**. The robot now comes back, even with the shortest window.
+
+### Try it
+
+With $P_f = P$ and no limits, MPC gives exactly the torque of LQR, for every window. Why?
+
+So what does MPC add to LQR?
+
+</Section>
+
+<Section step={8}>
+
+## 8. When no plan fits
+
+This robot keeps a line 1 cm before the edge. With the **Hard limit**, its plans may never cross that line.
+
+Then a push comes. Now the robot is too fast to stop at the line, whatever it does. No plan fits: the QP is **infeasible**. The solver has no answer, and the motors stop.
+
+That makes no sense. It is better to cross the line a little than to give up. So we let the plan break the limit, for a price:
+
+$$
+\begin{aligned}
+\min \quad & J + \rho \sum_i \epsilon_i^2 \\
+\text{subject to} \quad & {-x_\text{max}} - \epsilon_i \le x_i \le x_\text{max} + \epsilon_i
+\end{aligned}
+$$
+
+$\epsilon_i$ is how far the plan is over the line, called the **slack**. $\rho$ is its price. Press **Soft limit**: the robot crosses the line, but stays on the table.
+
+Only soften what you can really cross. The motors cannot give more torque at any price, so the torque limit stays hard. And the line is only useful because it is drawn before the edge.
+
+</Section>
+
+<Section step={9}>
+
+## 9. On the whole robot
+
+Back to the real table, which ends at 20 cm. We tell the plan exactly that. Press **Push**.
+
+The robot goes off the table. The plan was inside the limit, but the robot was not: the plan uses the cart-pole, and the whole robot rolls a few centimetres further.
+
+Lower **Limit in the plan** and push again. At 15 cm, it stays on.
+
+That gap between the limit in the plan and the real one is a **safety margin**. You need one whenever the model is simpler than the robot. And that is always.
+
+### Try it
+
+- What is the largest limit that still works?
+- The solver found a plan, and one push went well. Is the robot now safe from every push?
+
+<details>
+<summary>LQR or MPC?</summary>
+
+| | LQR | MPC |
+| --- | --- | --- |
+| Limits | does not know them | part of the plan |
+| Before the start | compute one gain $K$ | compute the price $P_f$ |
+| At every step | one multiplication | solve one QP |
+| Can it have no answer? | no | yes |
+
+Use LQR when the robot stays far from its limits. Use MPC when it has to work close to them.
+
+</details>
+
+A walking robot has such a limit all the time: the ground can only push inside the foot. The midterm of the course uses MPC for that.
+
+</Section>

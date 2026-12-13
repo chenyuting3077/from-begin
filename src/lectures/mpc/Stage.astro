@@ -1,0 +1,68 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+import './mpc.css';
+---
+<div class="stack" id="robotPanel">
+  <div class="view scene" id="view"><p id="msg">Loading MuJoCo…</p></div>
+  <div class="chart" id="goal">
+    <div class="now"><p id="goalNow" aria-live="polite"></p><button class="push">Push</button><div class="choice"><button id="useLqr">LQR</button><button id="useMpc">MPC</button></div></div>
+  </div>
+  <div class="chart" id="last" hidden>
+    <div class="now"><p id="lastNow" aria-live="polite"></p><button class="push">Push</button><Slider id="line" label="Limit in the plan" min={5} max={20} value={20} /></div>
+  </div>
+</div>
+<div class="panel" id="planPanel" hidden>
+  <h3>What the model predicts for this plan</h3>
+  <canvas class="fill" id="planFig" role="img" aria-label="The robot on a table, and where the plan takes it in the next 0.4 seconds"></canvas>
+  <h3>The plan: wheel torque (Nm)</h3>
+  <canvas id="planTorque" role="img" aria-label="Bars with the torque of every step"></canvas>
+  <Slider id="first" label="First 0.1 s" min={-1} max={2} step={0.05} value={0} />
+  <Slider id="then" label="Next 0.3 s" min={-1} max={1} step={0.05} value={0} />
+  <div class="now"><p id="planNow" aria-live="polite"></p><div class="choice"><button id="planOwn">My plan</button><button id="planBest">Best plan</button></div></div>
+</div>
+<div class="panel" id="squarePanel" hidden>
+  <h3>Each point is a plan of two torques. All plans on one ring cost the same.</h3>
+  <canvas class="fill" id="squareFig" role="img" aria-label="Rings around the plan with the lowest cost, and a square with the plans that the motors can do"></canvas>
+  <Slider id="most" label="Torque limit" min={0.5} max={1.5} step={0.05} value={1} />
+  <div class="now"><p id="squareNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="matrixPanel" hidden>
+  <h3>The matrix G. Each column is an unknown, each row a condition.</h3>
+  <svg class="flow" id="matrixFig" viewBox="0 0 540 470" role="img" aria-label="Blocks of the matrix G: one row for the start, one for each step of the motion, and one for each limit"></svg>
+  <Slider id="count" label="Steps N" min={1} max={5} value={3} />
+  <div class="now"><p id="matrixNow" aria-live="polite"></p><div class="choice"><button id="startRow">Start</button><button id="motionRows">Motion</button><button id="limitRows">Limits</button></div></div>
+</div>
+<div class="panel" id="replanPanel" hidden>
+  <h3>At a sixth of the real speed</h3>
+  <canvas class="fill" id="replanFig" role="img" aria-label="The robot on a table"></canvas>
+  <h3>Tilt<br /><span class="legend dash" style="--c:#4a8fe7"><i></i>plan</span><span class="legend" style="--c:#fff"><i></i>robot</span></h3>
+  <canvas id="replanTilt" role="img" aria-label="The planned tilt and the tilt of the robot over time"></canvas>
+  <div class="now"><p id="replanNow" aria-live="polite"></p><div class="choice"><button id="once">Follow the first plan</button><button id="every">Plan again every step</button></div></div>
+</div>
+<div class="panel" id="aheadPanel" hidden>
+  <h3>At a third of the real speed</h3>
+  <canvas class="fill" id="aheadFig" role="img" aria-label="The robot on a table"></canvas>
+  <h3>Distance rolled<br /><span class="legend" style="--c:#e0662f"><i></i>edge of the table</span><span class="legend" style="--c:#4a8fe7"><i></i>the window</span></h3>
+  <canvas id="aheadMove" role="img" aria-label="Distance rolled over time, with the edge of the table and the window of the plan"></canvas>
+  <Slider id="steps" label="Look ahead" min={5} max={50} value={10} />
+  <div class="now"><p id="aheadNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="afterPanel" hidden>
+  <h3>On the open floor, without limits</h3>
+  <canvas class="fill" id="afterFig" role="img" aria-label="The robot on the floor"></canvas>
+  <h3>Distance rolled</h3>
+  <canvas id="afterMove" role="img" aria-label="Distance rolled over time"></canvas>
+  <Slider id="window" label="Look ahead" min={1} max={50} value={25} />
+  <div class="now"><p id="afterNow" aria-live="polite"></p><div class="choice"><button id="ignored">Only the window</button><button id="priced">Add the cost-to-go</button></div></div>
+</div>
+<div class="panel" id="softPanel" hidden>
+  <h3>A push at 0.2 s tips the robot 1° further</h3>
+  <canvas class="fill" id="softFig" role="img" aria-label="The robot on a table, with a line before the edge"></canvas>
+  <h3>Distance rolled<br /><span class="legend" style="--c:#e0662f"><i></i>the line, 1 cm before the edge</span></h3>
+  <canvas id="softMove" role="img" aria-label="Distance rolled over time, with the line"></canvas>
+  <div class="now"><p id="softNow" aria-live="polite"></p><div class="choice"><button id="hard">Hard limit</button><button id="soft">Soft limit</button></div></div>
+</div>
+<script>
+  import './stage';
+</script>

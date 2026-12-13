@@ -51,8 +51,8 @@ export function buildCentreOfMass(scene: THREE.Scene) {
   return ball;
 }
 
-/** A lit floor with a grid, and a camera that the reader can turn. */
-export function createScene(box: HTMLElement, from: Vec3, to: Vec3) {
+/** A lit floor with a grid at height `ground`, and a camera that the reader can turn. */
+export function createScene(box: HTMLElement, from: Vec3, to: Vec3, ground = 0) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -75,6 +75,7 @@ export function createScene(box: HTMLElement, from: Vec3, to: Vec3) {
   floor.receiveShadow = true;
   const grid = new THREE.GridHelper(40, 200, 0x2c3324, 0x1c2117);
   grid.rotation.x = Math.PI / 2;
+  floor.position.z = grid.position.z = ground;
   scene.add(light, light.target, new THREE.HemisphereLight(0xffffff, 0x30382a, 1.5), floor, grid);
 
   const resize = () => {

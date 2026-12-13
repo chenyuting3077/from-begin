@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/mpc/Stage.astro';
+import Text from '../../lectures/mpc/text.mdx';
+---
+<Lecture title="MPC: look ahead, then act" lead="LQR keeps the robot upright, but does not know where the table ends. Plan half a second ahead, do the first step, and plan again.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture7">lecture 7</a> of the <a href="https://github.com/morrisx28/mujoco_course">NTUT MuJoCo course</a> by <a href="https://github.com/morrisx28">morrisx28</a>, which provides the cart-pole model, the weights, the form of the QP and the <a href="https://github.com/morrisx28/mujoco_course/blob/53f7390/robot/pineapple_v0/bipedwheel.xml">pineapple_v0 model</a>. The table and the tests on the whole robot are additions. The text, figures and code are our own. This page is not affiliated with the course.
+  </Fragment>
+</Lecture>

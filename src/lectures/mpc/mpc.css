@@ -1,0 +1,7 @@
+/* figures of the MPC lecture */
+#planTorque{display:block;width:100%;height:150px}
+#replanTilt,#aheadMove,#afterMove,#softMove{display:block;width:100%;height:200px}
+#last .slider{border:0;margin:0;padding:0;font-size:15px}
+#goal .now,#last .now{min-height:44px;flex-wrap:wrap;gap:10px 16px}
+#goal .now p,#last .now p{flex:0 0 100%;margin:0}
+#last .now .slider{flex:1}
