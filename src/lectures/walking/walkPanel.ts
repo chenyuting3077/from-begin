@@ -1,22 +1,14 @@
 /** Sections 1 and 7: the planned walk in 3D, and the same walk from above. */
 import * as THREE from 'three';
 import { $, input } from '../../lib/dom';
-import { createScene } from '../../lib/robotScene';
-import { loadDuck } from './duck';
+import { createDuckScene } from './duckScene';
 import { DEFAULT, HEIGHT, stepTime, walk, type Gait } from './gait';
 import { SHOWN, SLOW, drawTop } from './panels';
 
 export function createWalkPanel() {
-  const view = createScene($('view'), [0.62, -1.08, 0.46], [0, 0, 0.16]);
-  let duck: Awaited<ReturnType<typeof loadDuck>> | undefined;
-  loadDuck(view.scene).then(loaded => { duck = loaded; $('msg').remove(); }, e => {
-    $('msg').textContent = 'The robot could not be loaded. Reload the page.';
-    throw e;
-  });
-  // the light of the scene comes from the other side of the robot
-  const fill = new THREE.DirectionalLight(0xffffff, 1.4);
-  fill.position.set(0.6, -1.5, 1);
-  view.scene.add(fill);
+  const { view, loading } = createDuckScene([0.62, -1.08, 0.46], [0, 0, 0.16]);
+  let duck: Awaited<typeof loading> | undefined;
+  loading.then(loaded => { duck = loaded; });
   const mark = (geometry: THREE.BufferGeometry, color: number) => {
     const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, depthTest: false }));
     mesh.renderOrder = 1;

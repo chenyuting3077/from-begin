@@ -2,47 +2,16 @@
 import { axes, canvas, disc, font, path, segment, type Box } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
+import { arrow, label, measure, named, press } from '../../lib/figure';
 import { signed } from '../../lib/format';
 import type { Point } from '../../lib/svg';
 import { DEFAULT, FOOT, HEIGHT, OMEGA, SPACING, pendulum, stepTime, swing, walk, type Gait } from './gait';
 
-type Ctx = CanvasRenderingContext2D;
 /** All walks play at this part of the real speed. */
 export const SLOW = 0.25;
 /** The gait of the course with longer steps, so that the footprints do not cover each other. */
 export const SHOWN: Gait = { ...DEFAULT, step: 0.04 };
 const { abs, max, min, PI } = Math, DARK = '#2b2b2b';
-
-const label = (g: Ctx, text: string, [x, y]: Point, color: string, align: CanvasTextAlign = 'center') => {
-  g.font = font(14, '700'); g.textAlign = align; g.textBaseline = 'middle';
-  g.lineWidth = 4; g.strokeStyle = '#111'; g.strokeText(text, x, y);
-  g.fillStyle = color; g.fillText(text, x, y);
-};
-/** Words followed by a symbol of the equations; `dots` marks the second derivative. */
-function named(g: Ctx, words: string, symbol: string, [x, y]: Point, color: string, dots = false) {
-  const text = words && `${words} `, math = 'italic 700 20px KaTeX_Math, serif';
-  g.font = font(14, '700'); const before = g.measureText(text).width;
-  g.font = math; const width = g.measureText(symbol).width, left = x - (before + width) / 2;
-  if (words) label(g, words, [left, y], color, 'left');
-  g.font = math; g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.lineWidth = 4; g.strokeStyle = '#111'; g.strokeText(symbol, left + before, y - 1);
-  g.fillStyle = color; g.fillText(symbol, left + before, y - 1);
-  if (dots) [0.4, 0.95].forEach(part => disc(g, [left + before + width * part, y - 9], 1.6));
-}
-/** A thin line with end marks that measures a length. */
-function measure(g: Ctx, a: Point, b: Point) {
-  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n: Point = [(-5 * (b[1] - a[1])) / d, (5 * (b[0] - a[0])) / d];
-  g.strokeStyle = GREY; g.lineWidth = 1.5; segment(g, a, b);
-  [a, b].forEach(e => segment(g, [e[0] - n[0], e[1] - n[1]], [e[0] + n[0], e[1] + n[1]]));
-}
-function arrow(g: Ctx, from: Point, to: Point, color: string) {
-  const dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy);
-  if (d < 4) return;
-  const u = [dx / d, dy / d], head = min(13, d), b: Point = [to[0] - u[0] * head, to[1] - u[1] * head], w = head * 0.45;
-  g.strokeStyle = g.fillStyle = color; g.lineWidth = 4; segment(g, from, b);
-  g.beginPath(); g.moveTo(...to); g.lineTo(b[0] - u[1] * w, b[1] + u[0] * w); g.lineTo(b[0] + u[1] * w, b[1] - u[0] * w); g.fill();
-}
-const press = (on: string, off: string) => { $(on).setAttribute('aria-pressed', 'true'); $(off).setAttribute('aria-pressed', 'false'); };
 
 /** The walk from above, moving to the right: old footprints, both feet and the body. With `plan` also the paths of the body and of the push. */
 export function drawTop(id: string, gait: Gait, time: number, plan: boolean) {
