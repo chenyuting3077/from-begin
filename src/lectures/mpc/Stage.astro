@@ -28,10 +28,11 @@ import './mpc.css';
   <div class="now"><p id="squareNow" aria-live="polite"></p></div>
 </div>
 <div class="panel" id="matrixPanel" hidden>
-  <h3>The matrix G. Each column is an unknown, each row a condition.</h3>
+  <h3>The G in lower ≤ G z ≤ upper, for a plan of three steps</h3>
   <svg class="flow" id="matrixFig" viewBox="0 0 540 470" role="img" aria-label="Blocks of the matrix G: one row for the start, one for each step of the motion, and one for each limit"></svg>
-  <Slider id="count" label="Steps N" min={1} max={5} value={3} />
-  <div class="now"><p id="matrixNow" aria-live="polite"></p><div class="choice"><button id="startRow">Start</button><button id="motionRows">Motion</button><button id="limitRows">Limits</button></div></div>
+  <Slider id="row" label="Row" min={1} max={11} value={2} />
+  <p id="rowEquation" aria-live="polite"></p>
+  <div class="now"><p id="matrixNow" aria-live="polite"></p></div>
 </div>
 <div class="panel" id="replanPanel" hidden>
   <h3>At a sixth of the real speed</h3>
@@ -51,8 +52,8 @@ import './mpc.css';
 <div class="panel" id="afterPanel" hidden>
   <h3>On the open floor, without limits</h3>
   <canvas class="fill" id="afterFig" role="img" aria-label="The robot on the floor"></canvas>
-  <h3>Distance rolled</h3>
-  <canvas id="afterMove" role="img" aria-label="Distance rolled over time"></canvas>
+  <h3>Distance rolled<br /><span class="legend dash" style="--c:#4a8fe7"><i></i>plan</span><span class="legend" style="--c:#fff"><i></i>robot</span></h3>
+  <canvas id="afterMove" role="img" aria-label="Distance rolled over time, and the distance that the plan expects"></canvas>
   <Slider id="window" label="Look ahead" min={1} max={50} value={25} />
   <div class="now"><p id="afterNow" aria-live="polite"></p><div class="choice"><button id="ignored">Only the window</button><button id="priced">Add the cost-to-go</button></div></div>
 </div>

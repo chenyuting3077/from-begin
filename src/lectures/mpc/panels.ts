@@ -238,7 +238,11 @@ export function afterFigure() {
     play.advance(passed);
     const { now } = play, end = r.states.at(-1)![0], far = max(...r.states.map(x => x[0]));
     drawRun('afterFig', r, now, false);
-    drawChart('afterMove', { span: LONG, range: [-10, 100], ticks: [0, 50, 100], unit: ' cm', curves: () => travelled(r, now) });
+    drawChart('afterMove', { span: LONG, range: [-10, 100], ticks: [0, 50, 100], unit: ' cm', curves: (X, g, box) => {
+      const plan = r.plans[now]?.x ?? [];
+      if (plan.length) { g.fillStyle = 'rgba(74,143,231,.16)'; g.fillRect(X(now * DT), box.t, X((plan.length - 1) * DT) - X(0), box.b - box.t); }
+      return [...travelled(r, now), { points: plan.map((x, i): Point => [(now + i) * DT, 100 * x[0]]), color: BLUE, dashed: true, width: 2.5 }];
+    } });
     $('afterNow').textContent = r.states.some(x => abs(x[1]) > 1.2) ? 'It falls.' : end > 0.95 * far ? 'It stays up, but does not come back.' : end > 0.5 * far ? 'It comes back, but slowly.' : 'It comes back.';
   };
 }

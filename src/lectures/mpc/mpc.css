@@ -5,3 +5,9 @@
 #goal .now,#last .now{min-height:44px;flex-wrap:wrap;gap:10px 16px}
 #goal .now p,#last .now p{flex:0 0 100%;margin:0}
 #last .now .slider{flex:1}
+#rowEquation{margin:14px 0 0;font-size:18px;line-height:1.4;min-height:26px}
+#matrixPanel b{font-weight:600}
+#matrixPanel b.u{color:var(--g)}
+#matrixPanel sub{font-size:.65em;line-height:0}
+#matrixPanel .matrix{font-family:KaTeX_Main,"Times New Roman",serif;font-style:normal;font-weight:700}
+#matrixFig .matrix{font-size:15px}

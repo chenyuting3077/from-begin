@@ -1,53 +1,69 @@
-/** Section 4: which unknowns each row of G uses. */
-import { BLUE, GREEN, ORANGE } from '../../lib/colors';
+/** Section 4: the matrix G for a plan of three steps, and the condition that each of its rows stands for. */
+import { GREEN, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { pen, type Point } from '../../lib/svg';
 
-const PARTS = {
-  startRow: 'The first state is the one that the robot measures now.',
-  motionRows: 'The next state, minus what the model predicts, is zero.',
-  limitRows: 'One row for each unknown: it stays between − and + its limit.',
-};
-type Part = keyof typeof PARTS;
+const N = 3, COLUMNS = 2 * N + 1, WIDE = 62, TALL = 38, LEFT = 10, TOP = 34, EMPTY = '#181818';
+interface Row { part: string; blocks: [column: number, text: string][]; meaning: string }
+
+const name = (column: number) => (column <= N ? ['x', column] : ['u', column - N - 1]);
+const html = (column: number) => { const [letter, i] = name(column); return `<b class="${letter}">${letter}<sub>${i}</sub></b>`; };
+const matrix = (letter: string) => `<i class="matrix">${letter}</i>`;
+const most = (letter: string) => `${letter}<sub>max</sub>`;
+
+const ROWS: Row[] = [
+  { part: 'Start', blocks: [[0, 'I']], meaning: 'The plan starts from the state that the robot measures now.' },
+  ...Array.from({ length: N }, (_, i): Row => ({
+    part: 'Motion',
+    blocks: [[i, '−A'], [i + 1, 'I'], [N + 1 + i, '−B']],
+    meaning: `So ${html(i + 1)} = ${matrix('A')} ${html(i)} + ${matrix('B')} ${html(N + 1 + i)}: the next state follows from the model.`,
+  })),
+  ...Array.from({ length: COLUMNS }, (_, c): Row => ({
+    part: 'Limits',
+    blocks: [[c, 'I']],
+    meaning: c <= N ? `So ${html(c)} stays inside the limits of the state.` : `So ${html(c)} is a torque that the motors can give.`,
+  })),
+];
+
+function equation({ part, blocks }: Row) {
+  const sum = blocks.map(([c, text], k) => `${k ? (text[0] === '−' ? ' − ' : ' + ') : text[0] === '−' ? '−' : ''}${matrix(text.replace('−', ''))} ${html(c)}`).join('');
+  if (part === 'Start') return `${sum} = measured state`;
+  if (part === 'Motion') return `${sum} = 0`;
+  const [letter] = name(blocks[0][0]) as [string, number];
+  return `−${most(letter)} ≤ ${sum} ≤ ${most(letter)}`;
+}
 
 export function matrixFigure() {
-  let chosen: Part = 'motionRows';
   const show = () => {
-    const N = +input('count').value, columns = 2 * N + 1, rows = 1 + N + columns, p = pen(), W = 540, H = 470, TOP = 34, RIGHT = 96;
-    const cell = Math.min((W - RIGHT - 20) / columns, (H - TOP) / rows), l = (W - RIGHT - cell * columns) / 2, wide = Math.min(cell * 1.7, (W - RIGHT - 20) / columns), L = (W - RIGHT - wide * columns) / 2 || l;
-    const at = (row: number, column: number): Point => [L + column * wide, TOP + row * cell], part = (row: number): Part => (row === 0 ? 'startRow' : row <= N ? 'motionRows' : 'limitRows');
-    const name = (x: number, y: number, main: string, sub: number | string, color: string, size = 15, opacity = 1) =>
-      p.add('text', { x, y, style: `fill:${color};font-size:${size}px;opacity:${opacity}` }, main + String(sub).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d]));
-    for (let c = 0; c < columns; c++) name(at(0, c)[0] + wide / 2, TOP - 12, c <= N ? 'x' : 'u', c <= N ? c : c - N - 1, c <= N ? '#fff' : GREEN);
-    const size = Math.min(15, cell * 0.62);
-    const block = (row: number, column: number, text: string, color: string) => {
-      const [x, y] = at(row, column), on = part(row) === chosen;
-      p.add('rect', { x: x + 1, y: y + 1, width: wide - 2, height: cell - 2, rx: 3, style: `fill:${color};stroke:none;opacity:${on ? 1 : 0.22}` });
-      if (cell > 15) name(x + wide / 2, y + cell / 2 + size * 0.36, text, '', '#000', size, on ? 1 : 0.5);
+    const chosen = +input('row').value - 1, row = ROWS[chosen], used = new Set(row.blocks.map(([c]) => c)), p = pen();
+    const at = (r: number, c: number): Point => [LEFT + c * WIDE, TOP + r * TALL];
+    const cell = (r: number, c: number, fill: string, opacity = 1) => {
+      const [x, y] = at(r, c);
+      p.add('rect', { x: x + 1, y: y + 1, width: WIDE - 2, height: TALL - 2, rx: 3, style: `fill:${fill};stroke:none;opacity:${opacity}` });
     };
-    for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) p.add('rect', { x: at(r, c)[0] + 1, y: at(r, c)[1] + 1, width: wide - 2, height: cell - 2, rx: 3, style: 'fill:#181818;stroke:none' });
-    block(0, 0, 'I', '#d9d9d9');
-    for (let i = 0; i < N; i++) {
-      block(i + 1, i, '−A', BLUE);
-      block(i + 1, i + 1, 'I', '#d9d9d9');
-      block(i + 1, N + 1 + i, '−B', GREEN);
+    for (let c = 0; c < COLUMNS; c++) {
+      const [letter, i] = name(c);
+      p.add('text', { x: at(0, c)[0] + WIDE / 2, y: TOP - 12, style: `fill:${letter === 'x' ? WHITE : GREEN};opacity:${used.has(c) ? 1 : 0.35}` }, letter + '₀₁₂₃'[+i]);
     }
-    for (let c = 0; c < columns; c++) block(N + 1 + c, c, 'I', c <= N ? '#d9d9d9' : GREEN);
-    const side = (from: number, count: number, text: string, of: Part) => {
-      const x = L + columns * wide + 12, a = TOP + from * cell + 3, b = TOP + (from + count) * cell - 3, on = of === chosen;
+    ROWS.forEach(({ blocks }, r) => {
+      for (let c = 0; c < COLUMNS; c++) cell(r, c, r === chosen ? '#2b2b2b' : EMPTY);
+      for (const [c, text] of blocks) {
+        cell(r, c, c <= N ? '#d9d9d9' : GREEN, r === chosen ? 1 : 0.2);
+        p.add('text', { x: at(r, c)[0] + WIDE / 2, y: at(r, c)[1] + TALL / 2 + 5, class: 'matrix', style: `fill:#000;opacity:${r === chosen ? 1 : 0.5}` }, text);
+      }
+    });
+    for (const part of ['Start', 'Motion', 'Limits']) {
+      const from = ROWS.findIndex(r => r.part === part), count = ROWS.filter(r => r.part === part).length, on = part === row.part;
+      const x = LEFT + COLUMNS * WIDE + 12, a = TOP + from * TALL + 3, b = TOP + (from + count) * TALL - 3;
       p.line([x, a], [x, b], { stroke: on ? ORANGE : '#555', 'stroke-width': 3 });
-      p.add('text', { x: x + 10, y: (a + b) / 2 + 5, style: `text-anchor:start;fill:${on ? '#fff' : '#777'};font-size:14px` }, text);
-    };
-    side(0, 1, '= now', 'startRow');
-    side(1, N, '= 0', 'motionRows');
-    side(N + 1, columns, '± limit', 'limitRows');
+      p.add('text', { x: x + 10, y: (a + b) / 2 + 5, style: `text-anchor:start;fill:${on ? WHITE : '#777'}` }, part);
+    }
     $('matrixFig').innerHTML = p.markup();
-    $('countv').textContent = String(N);
-    $('matrixNow').textContent = PARTS[chosen];
-    Object.keys(PARTS).forEach(id => $(id).setAttribute('aria-pressed', String(id === chosen)));
+    $('rowv').textContent = `${chosen + 1} of ${ROWS.length}`;
+    $('rowEquation').innerHTML = equation(row);
+    $('matrixNow').innerHTML = row.meaning;
   };
-  (Object.keys(PARTS) as Part[]).forEach(id => { $(id).onclick = () => { chosen = id; show(); }; });
-  input('count').oninput = show;
+  input('row').oninput = show;
   show();
   return () => {};
 }
