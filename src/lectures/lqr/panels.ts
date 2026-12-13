@@ -5,6 +5,7 @@ import { $, input } from '../../lib/dom';
 import { signed } from '../../lib/format';
 import { arrow, pen, spread, type Point } from '../../lib/svg';
 import { poseOf, solveStanding } from '../optimization/standing';
+import { drawCartPole } from './cart';
 import { feedback, gains, poles } from './lqr';
 import { DT, LENGTH, MAX_TORQUE, RADIUS, continuous, f, step } from './pendulum';
 
@@ -123,13 +124,7 @@ function drawCart(id: string, state: number[], metres: number, ghost?: number[])
   g.lineWidth = 1; g.strokeStyle = '#444'; segment(g, [0, ground], [w, ground]);
   for (let m = Math.ceil((centre - w / k / 2) * 10); m < (centre + w / k / 2) * 10; m++) segment(g, [at(m / 10), ground], [at(m / 10), ground + 6]);
   g.setLineDash([3, 5]); segment(g, [at(0), ground], [at(0), 12]); g.setLineDash([]);
-  const cart = ([s, tilt]: number[], color: string) => {
-    const x = at(s), top: Point = [x + k * LENGTH * sin(tilt), y - k * LENGTH * cos(tilt)], turn = s / RADIUS, spoke: Point = [k * RADIUS * 0.8 * sin(turn), -k * RADIUS * 0.8 * cos(turn)];
-    g.fillStyle = '#24272b'; g.strokeStyle = '#666'; g.lineWidth = 2; disc(g, [x, y], k * RADIUS, true);
-    segment(g, [x - spoke[0], y - spoke[1]], [x + spoke[0], y + spoke[1]]);
-    g.strokeStyle = g.fillStyle = color; g.lineWidth = 5; segment(g, [x, y], top);
-    disc(g, [x, y], 4); disc(g, top, 11);
-  };
+  const cart = (x: number[], color: string) => drawCartPole(g, [at(x[0]), y], k, x, color);
   if (ghost) { g.globalAlpha = 0.5; cart(ghost, GREY); g.globalAlpha = 1; }
   cart(state, WHITE);
 }

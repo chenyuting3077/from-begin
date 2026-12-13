@@ -7,6 +7,7 @@ import { signed } from '../../lib/format';
 import { TIMESTEP } from '../../lib/pineapple';
 import { buildRobot, createScene, placeBodies } from '../../lib/robotScene';
 import type { Point } from '../../lib/svg';
+import { feedback } from './lqr';
 import { WEIGHTS, gainFor } from './panels';
 import { MAX_TORQUE } from './pendulum';
 import { createSim } from './simulation';
@@ -35,7 +36,8 @@ export async function createRobotPanel() {
   const restart = () => { sim.restart(); tilts.length = torques.length = 0; down = false; label(); };
   const choose = () => {
     const weight = WEIGHTS[+input('robotWeight').value];
-    sim.K = testing ? gainFor(weight) : on ? gainFor(RELIABLE) : null;
+    const K = testing ? gainFor(weight) : on ? gainFor(RELIABLE) : null;
+    sim.control = K && (x => feedback(K, x));
     $('robotWeightv').textContent = String(weight);
     $('forcev').textContent = `${input('force').value} N`;
     $('off').setAttribute('aria-pressed', String(!on));
@@ -63,7 +65,7 @@ export async function createRobotPanel() {
       }
       const time = tilts.at(-1)?.[0] ?? 0;
       while (tilts.length && tilts[0][0] < time - WINDOW) { tilts.shift(); torques.shift(); }
-      if (!down && Math.abs(sim.state[1]) > FALLEN) { down = true; sim.K = null; label(); }
+      if (!down && Math.abs(sim.state[1]) > FALLEN) { down = true; sim.control = null; label(); }
       placeBodies(robot, sim.pose);
       view.render([sim.pose.pos[3], -0.076, 0.2]);
       if (!testing) return;
