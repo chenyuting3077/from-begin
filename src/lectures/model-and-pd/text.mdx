@@ -84,6 +84,35 @@ model.body_subtreemass[base]   # total mass
 data.subtree_com[base]         # CoM, world frame
 ```
 
+<details>
+<summary>The same with URDF and Pinocchio</summary>
+
+**URDF** is another XML format for robots, common in ROS. **Pinocchio** is a library that reads it and computes with the robot: where each link is, the CoM, the torque that gravity needs. MuJoCo runs the simulation; Pinocchio helps a controller to calculate.
+
+The course has a [URDF of this robot](https://github.com/morrisx28/mujoco_course/blob/53f7390/robot/pineapple_v0/urdf/quick_bipedal.urdf):
+
+```python
+import pinocchio as pin
+
+model = pin.buildModelFromUrdf("quick_bipedal.urdf",
+                               pin.JointModelFreeFlyer())
+data = model.createData()
+q = pin.neutral(model)             # all joints at zero
+pin.computeTotalMass(model)        # total mass
+pin.centerOfMass(model, data, q)   # CoM
+```
+
+`JointModelFreeFlyer()` lets the base move freely. **Do not leave it out here.** Without it, Pinocchio treats the base as a part of the world, and only counts the legs:
+
+| | Mass | CoM to wheel axle |
+| --- | --- | --- |
+| With `JointModelFreeFlyer()` | 6.27 kg | 0.245 m |
+| Without | 3.26 kg | 0.132 m |
+
+The first row is close to MuJoCo, but not equal: the two files of the course do not have exactly the same masses.
+
+</details>
+
 </Section>
 
 <Section step={2}>
